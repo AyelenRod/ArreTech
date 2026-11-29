@@ -1,26 +1,10 @@
-import { Activity, Archive } from "lucide-react";
 import type { ColumnaTabla } from "@/components/ui/DataTable";
+import { InsigniaEstatus } from "@/components/ui/InsigniaEstatus";
 import { clasesTonoPunto } from "@/components/ui/tonos";
 import { cn } from "@/lib/cn";
 import { formatearFecha, formatearNumero } from "@/lib/format";
-import type { ClienteListado, EstatusCliente } from "../types";
-import { etiquetasEstatus, etiquetasTipo, obtenerAnio, obtenerEstatus, obtenerFolio } from "../utils";
-
-const iconosEstatus: Record<EstatusCliente, typeof Activity> = {
-  activo: Activity,
-  inactivo: Archive,
-};
-
-function InsigniaEstatus({ estatus }: { estatus: EstatusCliente }) {
-  const Icono = iconosEstatus[estatus];
-
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700">
-      <Icono className="size-3 shrink-0" aria-hidden />
-      {etiquetasEstatus[estatus]}
-    </span>
-  );
-}
+import type { ClienteListado } from "../types";
+import { etiquetasTipo, obtenerAnio, obtenerEstatus, obtenerFolio } from "../utils";
 
 export const columnasClientes: ColumnaTabla<ClienteListado>[] = [
   {
@@ -74,7 +58,7 @@ export const columnasClientes: ColumnaTabla<ClienteListado>[] = [
         <span className="font-medium text-default-900">
           {formatearNumero(cliente.totalTickets)} {cliente.totalTickets === 1 ? "ticket" : "tickets"}
         </span>
-        <InsigniaEstatus estatus={obtenerEstatus(cliente)} />
+        <InsigniaEstatus activo={obtenerEstatus(cliente) === "activo"} />
       </div>
     ),
   },
