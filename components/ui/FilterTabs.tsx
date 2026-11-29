@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { formatearNumero } from "@/lib/format";
 
 export interface OpcionFiltro<T extends string> {
   valor: T;
@@ -62,7 +63,7 @@ export function FilterTabs<T extends string>({
             )}
           >
             {opcion.etiqueta}
-            {opcion.conteo !== undefined && variante === "subrayado" && <span className="-ml-1">({opcion.conteo})</span>}
+            {opcion.conteo !== undefined && variante === "subrayado" && <span className="-ml-1">({formatearNumero(opcion.conteo)})</span>}
             {opcion.conteo !== undefined && variante === "pastilla" && (
               <span
                 className={cn(
@@ -70,7 +71,7 @@ export function FilterTabs<T extends string>({
                   activa ? "bg-primary text-primary-foreground" : "bg-default-100 text-default-600",
                 )}
               >
-                {opcion.conteo}
+                {formatearNumero(opcion.conteo)}
               </span>
             )}
           </button>
