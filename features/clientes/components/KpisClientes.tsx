@@ -11,7 +11,7 @@ export function KpisClientes({ kpis }: { kpis: Kpis }) {
       <StatCard titulo="Empresas" valor={formatearNumero(kpis.empresas)} icono={<CircleCheck />} />
       <StatCard
         titulo="Nuevos este mes"
-        valor={formatearNumero(kpis.nuevosDelMes)}
+        valor={formatearNumero(kpis.nuevosEsteMes)}
         icono={<Timer />}
         tono="destacado"
         tonoValor="neutro"

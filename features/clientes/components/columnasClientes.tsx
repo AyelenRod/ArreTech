@@ -2,9 +2,9 @@ import { Activity, Archive } from "lucide-react";
 import type { ColumnaTabla } from "@/components/ui/DataTable";
 import { clasesTonoPunto } from "@/components/ui/tonos";
 import { cn } from "@/lib/cn";
-import { formatearFecha } from "@/lib/format";
-import type { Cliente, EstatusCliente } from "../types";
-import { etiquetasEstatus, obtenerFolioCliente, tiposCliente } from "../utils";
+import { formatearFecha, formatearNumero } from "@/lib/format";
+import type { ClienteListado, EstatusCliente } from "../types";
+import { etiquetasEstatus, etiquetasTipo, obtenerAnio, obtenerEstatus, obtenerFolio } from "../utils";
 
 const iconosEstatus: Record<EstatusCliente, typeof Activity> = {
   activo: Activity,
@@ -22,7 +22,7 @@ function InsigniaEstatus({ estatus }: { estatus: EstatusCliente }) {
   );
 }
 
-export const columnasClientes: ColumnaTabla<Cliente>[] = [
+export const columnasClientes: ColumnaTabla<ClienteListado>[] = [
   {
     clave: "cliente",
     encabezado: "Cliente",
@@ -31,24 +31,26 @@ export const columnasClientes: ColumnaTabla<Cliente>[] = [
       <div className="flex flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <span
-            className={cn("size-2 shrink-0 rounded-full", clasesTonoPunto[tiposCliente[cliente.tipo].tono])}
+            className={cn("size-2 shrink-0 rounded-full", clasesTonoPunto[etiquetasTipo[cliente.tipo].tono])}
             aria-hidden
           />
-          <span className="font-semibold text-primary-700">{obtenerFolioCliente(cliente)}</span>
+          <span className="font-semibold text-primary-700">{obtenerFolio(cliente.id)}</span>
         </span>
-        <span className="pl-4 text-xs text-default-500">Cliente desde {cliente.fechaAlta.slice(0, 4)}</span>
+        <span className="pl-4 text-xs text-default-500">Cliente desde {obtenerAnio(cliente.createdAt)}</span>
       </div>
     ),
   },
   {
     clave: "contacto",
     encabezado: "Contacto",
-    className: "min-w-52",
+    className: "min-w-56",
     celda: (cliente) => (
       <div className="flex flex-col gap-0.5">
         <span className="font-semibold text-default-900">{cliente.nombre}</span>
-        <span className="break-all text-xs text-default-500">{cliente.correo}</span>
-        <span className="whitespace-nowrap text-xs text-default-500">{cliente.telefono}</span>
+        {cliente.correo && <span className="break-all text-xs text-default-500">{cliente.correo}</span>}
+        {cliente.telefono && (
+          <span className="whitespace-nowrap text-xs text-default-500">{cliente.telefono}</span>
+        )}
       </div>
     ),
   },
@@ -58,8 +60,8 @@ export const columnasClientes: ColumnaTabla<Cliente>[] = [
     sinSalto: true,
     celda: (cliente) => (
       <div className="flex flex-col gap-0.5">
-        <span className="font-semibold text-default-900">{tiposCliente[cliente.tipo].etiqueta}</span>
-        <span className="text-default-600">{tiposCliente[cliente.tipo].regimen}</span>
+        <span className="font-medium text-default-900">{etiquetasTipo[cliente.tipo].tipo}</span>
+        <span className="text-xs text-default-500">{etiquetasTipo[cliente.tipo].regimen}</span>
       </div>
     ),
   },
@@ -69,24 +71,25 @@ export const columnasClientes: ColumnaTabla<Cliente>[] = [
     sinSalto: true,
     celda: (cliente) => (
       <div className="flex flex-col items-start gap-1.5">
-        <span className="text-default-900">
-          {cliente.totalTickets} {cliente.totalTickets === 1 ? "ticket" : "tickets"}
+        <span className="font-medium text-default-900">
+          {formatearNumero(cliente.totalTickets)} {cliente.totalTickets === 1 ? "ticket" : "tickets"}
         </span>
-        <InsigniaEstatus estatus={cliente.estatus} />
+        <InsigniaEstatus estatus={obtenerEstatus(cliente)} />
       </div>
     ),
   },
   {
-    clave: "ultimaCompra",
-    encabezado: "Última compra / Vendedor",
+    clave: "ultimo-servicio",
+    encabezado: "Último servicio",
     sinSalto: true,
-    celda: ({ ultimaCompra }) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="font-medium text-default-900">{formatearFecha(ultimaCompra.fecha)}</span>
-        <span className="text-xs text-default-500">
-          {ultimaCompra.vendedor} · {ultimaCompra.area}
-        </span>
-      </div>
-    ),
+    celda: (cliente) =>
+      cliente.ultimoServicio ? (
+        <div className="flex flex-col gap-0.5">
+          <span className="font-medium text-default-900">{formatearFecha(cliente.ultimoServicio.fecha)}</span>
+          <span className="text-xs text-default-500">Atendió: {cliente.ultimoServicio.atendio}</span>
+        </div>
+      ) : (
+        <span className="text-default-400">Sin servicios</span>
+      ),
   },
 ];

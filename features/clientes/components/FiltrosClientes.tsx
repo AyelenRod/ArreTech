@@ -1,15 +1,26 @@
 "use client";
 
-import { FilterBar, FilterSelect, type OpcionSelect } from "@/components/ui/FilterBar";
+import { Chip } from "@heroui/react";
+import { FilterBar, FilterSelect } from "@/components/ui/FilterBar";
 import type { EstatusCliente, FiltrosClientes as Filtros, TipoCliente } from "../types";
-import { opcionesEstatus, opcionesTipo } from "../utils";
+import { etiquetasEstatus, etiquetasTipo } from "../utils";
 
 interface FiltrosClientesProps {
   filtros: Filtros;
-  ciudades: OpcionSelect[];
+  ciudades: string[];
   onChange: (cambios: Partial<Filtros>) => void;
   onLimpiar: () => void;
 }
+
+const opcionesTipo = (Object.keys(etiquetasTipo) as TipoCliente[]).map((valor) => ({
+  valor,
+  etiqueta: etiquetasTipo[valor].tipo,
+}));
+
+const opcionesEstatus = (Object.keys(etiquetasEstatus) as EstatusCliente[]).map((valor) => ({
+  valor,
+  etiqueta: etiquetasEstatus[valor],
+}));
 
 export function FiltrosClientes({ filtros, ciudades, onChange, onLimpiar }: FiltrosClientesProps) {
   return (
@@ -28,7 +39,7 @@ export function FiltrosClientes({ filtros, ciudades, onChange, onLimpiar }: Filt
       <FilterSelect
         etiqueta="Ciudad"
         etiquetaTodos="Todas"
-        opciones={ciudades}
+        opciones={ciudades.map((ciudad) => ({ valor: ciudad, etiqueta: ciudad }))}
         valor={filtros.ciudad}
         onChange={(ciudad) => onChange({ ciudad })}
       />
@@ -38,6 +49,11 @@ export function FiltrosClientes({ filtros, ciudades, onChange, onLimpiar }: Filt
         valor={filtros.estatus}
         onChange={(valor) => onChange({ estatus: valor as EstatusCliente | "" })}
       />
+      {filtros.soloNuevos && (
+        <Chip color="primary" variant="flat" onClose={() => onChange({ soloNuevos: false })}>
+          Nuevos este mes
+        </Chip>
+      )}
     </FilterBar>
   );
 }

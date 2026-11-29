@@ -7,43 +7,51 @@ import { ActionButton } from "@/components/ui/ActionButton";
 import { DataTable, TableCard } from "@/components/ui/DataTable";
 import { FilterTabs, type OpcionFiltro } from "@/components/ui/FilterTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { paginar, TablePagination } from "@/components/ui/TablePagination";
+import { TablePagination, paginar } from "@/components/ui/TablePagination";
 import { descargarCsv } from "@/lib/csv";
-import type { Cliente, FiltrosClientes as Filtros, TabClientes } from "../types";
+import type { ClienteListado, FiltrosClientes as Filtros, TabClientes } from "../types";
 import {
-  calcularKpisClientes,
-  columnasCsvClientes,
   FILTROS_INICIALES,
-  filtrarClientes,
-  obtenerOpcionesCiudad,
-  tabsClientes,
+  MES_ACTUAL,
   TAMANO_PAGINA,
+  calcularKpis,
+  columnasCsvClientes,
+  contarPorTab,
+  filtrarClientes,
+  obtenerCiudades,
 } from "../utils";
 import { columnasClientes } from "./columnasClientes";
 import { FiltrosClientes } from "./FiltrosClientes";
 import { KpisClientes } from "./KpisClientes";
+import { NuevoClienteDrawer } from "./NuevoClienteDrawer";
 
-interface ClientesViewProps {
-  clientes: Cliente[];
-  fechaCorte: string;
-}
+const etiquetasTab: Record<TabClientes, string> = {
+  todos: "Todos",
+  particulares: "Particulares",
+  empresas: "Empresas",
+  con_tickets: "Con tickets activos",
+  inactivos: "Inactivos",
+};
 
-export function ClientesView({ clientes, fechaCorte }: ClientesViewProps) {
+export function ClientesView({ clientesIniciales }: { clientesIniciales: ClienteListado[] }) {
+  const [clientes, setClientes] = useState(clientesIniciales);
   const [tab, setTab] = useState<TabClientes>("todos");
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES);
   const [pagina, setPagina] = useState(1);
+  const [formularioAbierto, setFormularioAbierto] = useState(false);
 
-  const kpis = useMemo(() => calcularKpisClientes(clientes, fechaCorte), [clientes, fechaCorte]);
-  const ciudades = useMemo(() => obtenerOpcionesCiudad(clientes), [clientes]);
-  const filtrados = useMemo(
-    () => filtrarClientes(clientes, tab, filtros, fechaCorte),
-    [clientes, tab, filtros, fechaCorte],
-  );
+  const kpis = useMemo(() => calcularKpis(clientes), [clientes]);
+  const conteos = useMemo(() => contarPorTab(clientes), [clientes]);
+  const ciudades = useMemo(() => obtenerCiudades(clientes), [clientes]);
+  const filtrados = useMemo(() => filtrarClientes(clientes, tab, filtros), [clientes, tab, filtros]);
 
-  const opcionesTab: OpcionFiltro<TabClientes>[] = (Object.keys(tabsClientes) as TabClientes[]).map((valor) => ({
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANO_PAGINA));
+  const paginaVisible = Math.min(pagina, totalPaginas);
+
+  const opcionesTab: OpcionFiltro<TabClientes>[] = (Object.keys(etiquetasTab) as TabClientes[]).map((valor) => ({
     valor,
-    etiqueta: tabsClientes[valor].etiqueta,
-    conteo: clientes.filter(tabsClientes[valor].incluye).length,
+    etiqueta: etiquetasTab[valor],
+    conteo: conteos[valor],
   }));
 
   const cambiarTab = (valor: TabClientes) => {
@@ -58,45 +66,67 @@ export function ClientesView({ clientes, fechaCorte }: ClientesViewProps) {
 
   const limpiarFiltros = () => {
     setFiltros(FILTROS_INICIALES);
-    cambiarTab("todos");
+    setTab("todos");
+    setPagina(1);
   };
 
   const verNuevos = () => {
+    setTab("todos");
     setFiltros({ ...FILTROS_INICIALES, soloNuevos: true });
-    cambiarTab("todos");
+    setPagina(1);
+  };
+
+  const exportar = () => {
+    descargarCsv(`clientes-${MES_ACTUAL}`, columnasCsvClientes, filtrados);
+  };
+
+  const agregarCliente = (cliente: ClienteListado) => {
+    setClientes((actuales) => [...actuales, cliente]);
   };
 
   return (
     <>
       <PageHeader
-        migas={[{ etiqueta: "Operación" }, { etiqueta: "Clientes" }]}
         titulo="Clientes"
         descripcion="Clientes registrados, historial de compras y tickets de servicio."
+        migas={[{ etiqueta: "Operación" }, { etiqueta: "Clientes" }]}
         acciones={
           <>
             <ActionButton
               variante="secundario"
               icono={<Download />}
-              onPress={() => descargarCsv("clientes", columnasCsvClientes, filtrados)}
+              onPress={exportar}
               isDisabled={filtrados.length === 0}
             >
               Exportar listado
             </ActionButton>
-            <ActionButton icono={<Plus />}>Nuevo Cliente</ActionButton>
+            <ActionButton icono={<Plus />} onPress={() => setFormularioAbierto(true)}>
+              Nuevo Cliente
+            </ActionButton>
           </>
         }
       />
 
       <KpisClientes kpis={kpis} />
 
-      <FilterTabs opciones={opcionesTab} valor={tab} onChange={cambiarTab} etiquetaAccesible="Filtrar clientes" />
+      <FilterTabs
+        opciones={opcionesTab}
+        valor={tab}
+        onChange={cambiarTab}
+        etiquetaAccesible="Filtrar clientes"
+      />
 
-      <FiltrosClientes filtros={filtros} ciudades={ciudades} onChange={cambiarFiltros} onLimpiar={limpiarFiltros} />
+      <FiltrosClientes
+        filtros={filtros}
+        ciudades={ciudades}
+        onChange={cambiarFiltros}
+        onLimpiar={limpiarFiltros}
+      />
 
       <TableCard
         pie={
           <TablePagination
-            pagina={pagina}
+            pagina={paginaVisible}
             tamanoPagina={TAMANO_PAGINA}
             totalRegistros={filtrados.length}
             onChange={setPagina}
@@ -106,27 +136,35 @@ export function ClientesView({ clientes, fechaCorte }: ClientesViewProps) {
       >
         <DataTable
           columnas={columnasClientes}
-          filas={paginar(filtrados, pagina, TAMANO_PAGINA)}
-          obtenerClave={(cliente) => String(cliente.id)}
-          etiquetaAccesible="Clientes"
+          filas={paginar(filtrados, paginaVisible, TAMANO_PAGINA)}
+          obtenerClave={(cliente) => cliente.uuid}
+          etiquetaAccesible="Listado de clientes"
           mensajeVacio="No hay clientes que coincidan con los filtros."
         />
       </TableCard>
 
-      <ActionBanner
-        icono={<Archive />}
-        titulo={`${kpis.nuevosDelMes} clientes nuevos este mes`}
-        descripcion={`${kpis.nuevosDelMes} clientes se registraron este mes, ${kpis.nuevosConTickets} con tickets activos. Revisa sus datos de contacto y actualiza la información de facturación.`}
-        acciones={
-          <>
-            <ActionButton variante="secundario" icono={<ArrowUpDown />}>
-              Importar clientes
-            </ActionButton>
-            <ActionButton iconoFinal={<ArrowRight />} onPress={verNuevos}>
-              Ver nuevos
-            </ActionButton>
-          </>
-        }
+      {kpis.nuevosEsteMes > 0 && (
+        <ActionBanner
+          icono={<Archive />}
+          titulo={`${kpis.nuevosEsteMes} ${kpis.nuevosEsteMes === 1 ? "cliente nuevo" : "clientes nuevos"} este mes`}
+          descripcion={`${kpis.nuevosEsteMes} ${kpis.nuevosEsteMes === 1 ? "cliente se registró" : "clientes se registraron"} este mes, ${kpis.nuevosConTicketsActivos} con tickets activos. Revisa sus datos de contacto y actualiza la información de facturación.`}
+          acciones={
+            <>
+              <ActionButton variante="secundario" icono={<ArrowUpDown />}>
+                Importar clientes
+              </ActionButton>
+              <ActionButton iconoFinal={<ArrowRight />} onPress={verNuevos}>
+                Ver nuevos
+              </ActionButton>
+            </>
+          }
+        />
+      )}
+
+      <NuevoClienteDrawer
+        abierto={formularioAbierto}
+        onCerrar={() => setFormularioAbierto(false)}
+        onCreado={agregarCliente}
       />
     </>
   );
