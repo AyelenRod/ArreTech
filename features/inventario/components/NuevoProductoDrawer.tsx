@@ -3,41 +3,31 @@
 import { Input, Textarea } from "@heroui/react";
 import { FormOverlay, type DatosFormulario } from "@/components/ui/FormOverlay";
 import { FormSelect } from "@/components/ui/FormSelect";
-import { crearProducto } from "../services/productos.service";
-import type { CategoriaProducto, Producto } from "../types";
-import {
-  CATEGORIAS,
-  leerPrecio,
-  normalizarSku,
-  validarEnteroNoNegativo,
-  validarPrecio,
-  validarSku,
-} from "../utils";
+import { crearProducto } from "../services/productos.actions";
+import type { Producto } from "../types";
+import { CATEGORIAS, leerPrecio, validarEnteroNoNegativo, validarPrecio } from "../utils";
 import { mensajeError } from "./mensajesFormulario";
 
 interface NuevoProductoDrawerProps {
   abierto: boolean;
   onCerrar: () => void;
   onCreado: (producto: Producto) => void;
-  skusExistentes: string[];
 }
 
 const opcionesCategoria = CATEGORIAS.map((categoria) => ({ valor: categoria, etiqueta: categoria }));
 
-export function NuevoProductoDrawer({ abierto, onCerrar, onCreado, skusExistentes }: NuevoProductoDrawerProps) {
+export function NuevoProductoDrawer({ abierto, onCerrar, onCreado }: NuevoProductoDrawerProps) {
   const enviar = async (datos: DatosFormulario) => {
-    const producto = await crearProducto({
-      sku: normalizarSku(datos.sku),
+    const resultado = await crearProducto({
       nombre: datos.nombre,
-      marca: datos.marca,
       descripcion: datos.descripcion || null,
-      categoria: datos.categoria as CategoriaProducto,
-      subcategoria: datos.subcategoria,
+      categoria: datos.categoria || null,
       precio: leerPrecio(datos.precio),
-      stockActual: Number(datos.stockActual),
-      stockMinimo: Number(datos.stockMinimo),
+      stockActual: Number(datos.stockActual || 0),
+      stockMinimo: Number(datos.stockMinimo || 0),
     });
-    onCreado(producto);
+    if (!resultado.ok) throw new Error(resultado.mensaje);
+    onCreado(resultado.datos);
   };
 
   return (
@@ -51,18 +41,6 @@ export function NuevoProductoDrawer({ abierto, onCerrar, onCreado, skusExistente
       onEnviar={enviar}
     >
       <Input
-        name="sku"
-        label="SKU"
-        labelPlacement="outside-top"
-        placeholder="Ej. SKU-SSD-0480"
-        variant="bordered"
-        maxLength={50}
-        isRequired
-        validate={(valor) => validarSku(valor, skusExistentes)}
-        errorMessage={mensajeError("Escribe el SKU del producto.")}
-        classNames={{ input: "uppercase placeholder:normal-case" }}
-      />
-      <Input
         name="nombre"
         label="Nombre"
         labelPlacement="outside-top"
@@ -72,29 +50,7 @@ export function NuevoProductoDrawer({ abierto, onCerrar, onCreado, skusExistente
         isRequired
         errorMessage={mensajeError("Escribe el nombre del producto.")}
       />
-      <Input
-        name="marca"
-        label="Marca"
-        labelPlacement="outside-top"
-        placeholder="Ej. Kingston"
-        variant="bordered"
-        maxLength={100}
-        isRequired
-        errorMessage={mensajeError("Escribe la marca.")}
-      />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <FormSelect name="categoria" etiqueta="Categoría" opciones={opcionesCategoria} isRequired />
-        <Input
-          name="subcategoria"
-          label="Subcategoría"
-          labelPlacement="outside-top"
-          placeholder="Ej. Almacenamiento"
-          variant="bordered"
-          maxLength={100}
-          isRequired
-          errorMessage={mensajeError("Escribe la subcategoría.")}
-        />
-      </div>
+      <FormSelect name="categoria" etiqueta="Categoría" opciones={opcionesCategoria} descripcion="Opcional." />
       <Textarea
         name="descripcion"
         label="Descripción"
@@ -123,9 +79,7 @@ export function NuevoProductoDrawer({ abierto, onCerrar, onCreado, skusExistente
           inputMode="numeric"
           variant="bordered"
           defaultValue="0"
-          isRequired
           validate={(valor) => validarEnteroNoNegativo(valor, "stock inicial")}
-          errorMessage={mensajeError("Escribe el stock inicial (puede ser 0).")}
         />
         <Input
           name="stockMinimo"
@@ -134,10 +88,8 @@ export function NuevoProductoDrawer({ abierto, onCerrar, onCreado, skusExistente
           inputMode="numeric"
           variant="bordered"
           defaultValue="0"
-          isRequired
           description="Con este valor o menos se marca en stock bajo."
           validate={(valor) => validarEnteroNoNegativo(valor, "stock mínimo")}
-          errorMessage={mensajeError("Escribe el stock mínimo (puede ser 0).")}
         />
       </div>
     </FormOverlay>

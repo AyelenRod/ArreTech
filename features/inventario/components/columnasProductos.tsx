@@ -8,30 +8,19 @@ import { etiquetasNivel, formatearUnidades, obtenerNivelStock, tonosNivel } from
 
 export const columnasProductos: ColumnaTabla<Producto>[] = [
   {
-    clave: "sku",
-    encabezado: "SKU",
-    sinSalto: true,
-    celda: (producto) => {
-      const nivel = obtenerNivelStock(producto);
-      return (
-        <span className="flex items-center gap-2">
-          <span className={cn("size-2 shrink-0 rounded-full", clasesTonoPunto[tonosNivel[nivel]])} aria-hidden />
-          <span className="font-semibold text-primary-700">{producto.sku}</span>
-        </span>
-      );
-    },
-  },
-  {
     clave: "producto",
-    encabezado: "Producto y marca",
+    encabezado: "Producto",
     className: "min-w-64",
     celda: (producto) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="font-semibold text-default-900">{producto.nombre}</span>
-        <span className="text-xs text-default-500">
-          {producto.marca}
-          {producto.descripcion && ` · ${producto.descripcion}`}
-        </span>
+      <div className="flex items-start gap-2">
+        <span
+          className={cn("mt-1.5 size-2 shrink-0 rounded-full", clasesTonoPunto[tonosNivel[obtenerNivelStock(producto)]])}
+          aria-hidden
+        />
+        <div className="flex flex-col gap-0.5">
+          <span className="font-semibold text-default-900">{producto.nombre}</span>
+          {producto.descripcion && <span className="text-xs text-default-500">{producto.descripcion}</span>}
+        </div>
       </div>
     ),
   },
@@ -39,12 +28,8 @@ export const columnasProductos: ColumnaTabla<Producto>[] = [
     clave: "categoria",
     encabezado: "Categoría",
     sinSalto: true,
-    celda: (producto) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="font-medium text-default-900">{producto.subcategoria}</span>
-        <span className="text-xs text-default-500">{producto.categoria}</span>
-      </div>
-    ),
+    celda: (producto) =>
+      producto.categoria ?? <span className="text-default-400">Sin categoría</span>,
   },
   {
     clave: "stock",

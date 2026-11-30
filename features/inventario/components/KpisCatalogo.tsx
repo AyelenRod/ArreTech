@@ -6,7 +6,12 @@ import type { KpisCatalogo as Kpis } from "../types";
 export function KpisCatalogo({ kpis }: { kpis: Kpis }) {
   return (
     <StatGrid>
-      <StatCard titulo="Total SKUs" valor={formatearNumero(kpis.total)} icono={<ClipboardList />} detalle="Productos activos en catálogo" />
+      <StatCard
+        titulo="Total productos"
+        valor={formatearNumero(kpis.total)}
+        icono={<ClipboardList />}
+        detalle="Productos en catálogo"
+      />
       <StatCard
         titulo="Stock óptimo"
         valor={formatearNumero(kpis.optimo)}

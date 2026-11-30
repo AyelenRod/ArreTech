@@ -2,7 +2,6 @@ import { Info, TriangleAlert } from "lucide-react";
 import type { ColumnaTabla } from "@/components/ui/DataTable";
 import { InsigniaIcono } from "@/components/ui/InsigniaIcono";
 import { clasesTonoPunto } from "@/components/ui/tonos";
-import { rolesUsuario } from "@/features/usuarios/utils";
 import { cn } from "@/lib/cn";
 import { formatearFecha } from "@/lib/format";
 import type { EventoAuditoria } from "../types";
@@ -39,7 +38,7 @@ export const columnasBitacora: ColumnaTabla<EventoAuditoria>[] = [
       <div className="flex flex-col gap-0.5">
         <span className="font-semibold text-default-900">{actor.nombre}</span>
         <span className="break-all text-xs text-default-500">{actor.correo}</span>
-        <span className="text-xs text-default-500">{rolesUsuario[actor.rol].etiqueta}</span>
+        <span className="text-xs text-default-500">{actor.rol}</span>
       </div>
     ),
   },

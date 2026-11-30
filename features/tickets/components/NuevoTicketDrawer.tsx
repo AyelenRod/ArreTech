@@ -3,6 +3,7 @@
 import { Input, Radio, RadioGroup, Select, SelectItem, Textarea } from "@heroui/react";
 import { FormOverlay, type DatosFormulario } from "@/components/ui/FormOverlay";
 import { FormSelect } from "@/components/ui/FormSelect";
+import type { SesionUsuario } from "@/lib/auth/tipos";
 import type { CatalogosNuevoTicket } from "../services/catalogos.service";
 import { crearTicket } from "../services/tickets.service";
 import type { PrioridadTicket, TicketListado, TipoEquipo } from "../types";
@@ -20,14 +21,13 @@ export interface NuevoTicketDrawerProps {
   onCerrar: () => void;
   onCreado?: (ticket: TicketListado) => void;
   catalogos: CatalogosNuevoTicket;
-  /** Nombre de quien registra (usuario de la sesión). */
-  registradoPor: string;
+  sesion: SesionUsuario;
 }
 
 const opcionesTipoEquipo = TIPOS_EQUIPO.map((valor) => ({ valor, etiqueta: valor }));
 
 /** Reutilizable desde cualquier vista: solo necesita los catálogos y avisa al crear. */
-export function NuevoTicketDrawer({ abierto, onCerrar, onCreado, catalogos, registradoPor }: NuevoTicketDrawerProps) {
+export function NuevoTicketDrawer({ abierto, onCerrar, onCreado, catalogos, sesion }: NuevoTicketDrawerProps) {
   const enviar = async (datos: DatosFormulario) => {
     const ticket = await crearTicket({
       idCliente: Number(datos.idCliente),
@@ -41,7 +41,7 @@ export function NuevoTicketDrawer({ abierto, onCerrar, onCreado, catalogos, regi
         numeroSerie: datos.numeroSerie || null,
         especificaciones: datos.especificaciones || null,
       },
-    });
+    }, sesion);
     onCreado?.(ticket);
   };
 
@@ -51,7 +51,7 @@ export function NuevoTicketDrawer({ abierto, onCerrar, onCreado, catalogos, regi
       onCerrar={onCerrar}
       variante="drawer"
       titulo="Abrir nuevo ticket"
-      descripcion={`Se registrará en estado Recibido a nombre de ${registradoPor}.`}
+      descripcion={`Se registrará en estado Recibido a nombre de ${sesion.nombre} ${sesion.apellido}.`}
       textoEnviar="Abrir ticket"
       onEnviar={enviar}
     >

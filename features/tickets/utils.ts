@@ -67,7 +67,7 @@ export const tonosPrioridad: Record<PrioridadTicket, Tono> = {
 export const TIPOS_EQUIPO: TipoEquipo[] = ["Laptop", "Escritorio", "All-in-One", "Servidor", "Impresora"];
 
 /** Usuarios que pueden quedar en `tickets_servicio.id_usuario` según la tabla de permisos. */
-const ROLES_TECNICOS = new Set(["Técnico", "Administrador"]);
+const ROLES_TECNICOS = new Set(["Técnicos", "Administrador"]);
 
 export const FILTROS_INICIALES: FiltrosTickets = {
   busqueda: "",

@@ -1,37 +1,26 @@
-import type { RolSistema } from "@/lib/mock-session";
-
-export type EstatusUsuario = "activo" | "inactivo";
-
-export type ModuloSistema =
-  | "panel"
-  | "tickets"
-  | "ordenes"
-  | "catalogo"
-  | "clientes"
-  | "analitica"
-  | "usuarios"
-  | "bitacora";
+export type EstadoUsuario = "activo" | "inactivo";
 
 export interface Usuario {
-  id: number;
   uuid: string;
+  numeroEmpleado: string | null;
   nombre: string;
   apellido: string;
   correo: string;
-  telefono: string;
-  rol: RolSistema;
-  estatus: EstatusUsuario;
-  fechaAlta: string;
-  ultimoAcceso: string;
+  telefono: string | null;
+  estado: EstadoUsuario;
+  rol: string;
 }
 
-export type TabUsuarios = "todos" | "administradores" | "bodega" | "ventas" | "tecnicos";
+export interface Rol {
+  uuid: string;
+  nombre: string;
+  descripcion: string | null;
+}
 
 export interface FiltrosUsuarios {
   busqueda: string;
-  rol: RolSistema | "";
-  estatus: EstatusUsuario | "";
-  modulo: ModuloSistema | "";
+  rol: string;
+  estado: EstadoUsuario | "";
 }
 
 export interface KpisUsuarios {

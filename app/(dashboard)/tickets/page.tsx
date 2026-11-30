@@ -6,7 +6,7 @@ import {
   obtenerFechaCorte,
   obtenerTickets,
 } from "@/features/tickets/services/tickets.service";
-import { obtenerSesion } from "@/lib/mock-session";
+import { obtenerSesion } from "@/lib/auth/sesion";
 
 export const metadata: Metadata = {
   title: "Tickets de servicio",
@@ -26,7 +26,7 @@ export default async function TicketsPage() {
       catalogos={catalogos}
       verificacionPiezas={verificacionPiezas}
       fechaCorte={fechaCorte}
-      registradoPor={`${sesion.nombre} ${sesion.apellido}`}
+      sesion={sesion}
     />
   );
 }
