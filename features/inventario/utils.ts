@@ -10,7 +10,7 @@ import type {
   MovimientoListado,
   NivelStock,
   Producto,
-  TabCatalogo,
+  ProductoMovimiento,
   TabMovimientos,
   TipoMovimiento,
 } from "./types";
@@ -56,9 +56,7 @@ export const motivosPorTipo: Record<TipoMovimiento, MotivoMovimiento[]> = {
 
 export const FILTROS_CATALOGO_INICIALES: FiltrosCatalogo = {
   busqueda: "",
-  subcategoria: "",
   nivel: "",
-  marca: "",
 };
 
 export const FILTROS_MOVIMIENTOS_INICIALES: FiltrosMovimientos = {
@@ -88,34 +86,27 @@ export function obtenerNivelStock(producto: Pick<Producto, "stockActual" | "stoc
   return "optimo";
 }
 
-function cumpleTabCatalogo(producto: Producto, tab: TabCatalogo): boolean {
-  return tab === "todos" || producto.categoria === tab;
+export const TAB_TODOS = "";
+
+export function ordenarProductos(productos: Producto[]): Producto[] {
+  return [...productos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es-MX"));
 }
 
-export function contarPorCategoria(productos: Producto[]): Record<TabCatalogo, number> {
-  const conteos = { todos: productos.length } as Record<TabCatalogo, number>;
-  for (const categoria of CATEGORIAS) {
-    conteos[categoria] = productos.filter((producto) => producto.categoria === categoria).length;
-  }
-  return conteos;
+export function obtenerCategorias(productos: Producto[]): string[] {
+  const categorias = productos.flatMap((producto) => (producto.categoria ? [producto.categoria] : []));
+  return [...new Set(categorias)].sort((a, b) => a.localeCompare(b, "es-MX"));
 }
 
-export function filtrarProductos(productos: Producto[], tab: TabCatalogo, filtros: FiltrosCatalogo): Producto[] {
+export function filtrarPorCategoria(productos: Producto[], categoria: string): Producto[] {
+  return categoria === TAB_TODOS ? productos : productos.filter((producto) => producto.categoria === categoria);
+}
+
+export function filtrarProductos(productos: Producto[], categoria: string, filtros: FiltrosCatalogo): Producto[] {
   const termino = normalizar(filtros.busqueda.trim());
-  return productos.filter((producto) => {
-    if (!cumpleTabCatalogo(producto, tab)) return false;
-    if (filtros.subcategoria && producto.subcategoria !== filtros.subcategoria) return false;
-    if (filtros.marca && producto.marca !== filtros.marca) return false;
+  return filtrarPorCategoria(productos, categoria).filter((producto) => {
     if (filtros.nivel && obtenerNivelStock(producto) !== filtros.nivel) return false;
     if (!termino) return true;
-    return coincide(termino, [
-      producto.sku,
-      producto.nombre,
-      producto.marca,
-      producto.categoria,
-      producto.subcategoria,
-      producto.descripcion,
-    ]);
+    return coincide(termino, [producto.nombre, producto.categoria, producto.descripcion]);
   });
 }
 
@@ -128,37 +119,8 @@ export function calcularKpisCatalogo(productos: Producto[]): KpisCatalogo {
   return kpis;
 }
 
-function valoresUnicos(valores: string[]): string[] {
-  return [...new Set(valores)].sort((a, b) => a.localeCompare(b, "es"));
-}
-
-export function obtenerSubcategorias(productos: Producto[], tab: TabCatalogo): string[] {
-  return valoresUnicos(
-    productos.filter((producto) => cumpleTabCatalogo(producto, tab)).map((producto) => producto.subcategoria),
-  );
-}
-
-export function obtenerMarcas(productos: Producto[]): string[] {
-  return valoresUnicos(productos.map((producto) => producto.marca));
-}
-
-export function normalizarSku(sku: string): string {
-  return sku.trim().toUpperCase();
-}
-
-const PATRON_SKU = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 const PATRON_PRECIO = /^\d+(?:\.\d{1,2})?$/;
 const PATRON_ENTERO = /^\d+$/;
-
-export function validarSku(valor: string, skusExistentes: string[]): string | undefined {
-  if (!valor.trim()) return undefined;
-  const sku = normalizarSku(valor);
-  if (!PATRON_SKU.test(sku)) {
-    return "Usa solo letras, números y guiones, sin espacios (ej. SKU-SSD-0480).";
-  }
-  if (skusExistentes.includes(sku)) return `Ya existe un producto con el SKU ${sku}.`;
-  return undefined;
-}
 
 export function validarPrecio(valor: string): string | undefined {
   const texto = valor.trim().replace(/,/g, "");
@@ -184,12 +146,9 @@ export function validarEnteroNoNegativo(valor: string, campo: string): string | 
 }
 
 export const columnasCsvProductos: ColumnaCsv<Producto>[] = [
-  { encabezado: "SKU", valor: (p) => p.sku },
   { encabezado: "Producto", valor: (p) => p.nombre },
-  { encabezado: "Marca", valor: (p) => p.marca },
   { encabezado: "Descripción", valor: (p) => p.descripcion },
   { encabezado: "Categoría", valor: (p) => p.categoria },
-  { encabezado: "Subcategoría", valor: (p) => p.subcategoria },
   { encabezado: "Precio (MXN)", valor: (p) => p.precio.toFixed(2) },
   { encabezado: "Stock actual", valor: (p) => p.stockActual },
   { encabezado: "Stock mínimo", valor: (p) => p.stockMinimo },
@@ -285,7 +244,10 @@ export function obtenerResponsables(movimientos: MovimientoListado[]): { valor: 
 }
 
 /** Productos que hoy están en stock crítico y tienen al menos una salida registrada. */
-export function obtenerCriticosConSalidas(productos: Producto[], movimientos: MovimientoListado[]): Producto[] {
+export function obtenerCriticosConSalidas(
+  productos: ProductoMovimiento[],
+  movimientos: MovimientoListado[],
+): ProductoMovimiento[] {
   const conSalidas = new Set(movimientos.filter((m) => m.tipo === "salida").map((m) => m.idProducto));
   return productos.filter((producto) => conSalidas.has(producto.id) && obtenerNivelStock(producto) === "critico");
 }
@@ -294,7 +256,7 @@ export function obtenerCriticosConSalidas(productos: Producto[], movimientos: Mo
 export function validarCantidad(
   valor: string,
   tipo: TipoMovimiento,
-  producto: Pick<Producto, "nombre" | "stockActual"> | undefined,
+  producto: Pick<ProductoMovimiento, "nombre" | "stockActual"> | undefined,
 ): string | undefined {
   const texto = valor.trim();
   if (!texto) return undefined;

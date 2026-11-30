@@ -2,15 +2,14 @@ import type {
   CategoriaProducto,
   MotivoMovimiento,
   Movimiento,
-  Producto,
+  ProductoMovimiento,
   TipoMovimiento,
   UsuarioInventario,
 } from "./types";
 
-/** El id 1 corresponde a la sesión mock de `lib/mock-session`. */
 export const usuariosMock: UsuarioInventario[] = [
   { id: 1, uuid: "8f1c2a4e-3b7d-4c6a-9e21-5d0f7a9b1c33", nombre: "Carlos", apellido: "Mendoza", rol: "Administrador" },
-  { id: 2, uuid: "2a7d9c41-6e0b-4f3a-8d52-1b9e7c4a6f02", nombre: "Miguel", apellido: "Torres", rol: "Ventas / Caja" },
+  { id: 2, uuid: "2a7d9c41-6e0b-4f3a-8d52-1b9e7c4a6f02", nombre: "Miguel", apellido: "Torres", rol: "Ventas/Caja" },
   { id: 3, uuid: "c4e81b07-9a3f-4d26-b5e1-7f0a2d8c3e93", nombre: "Ana", apellido: "Ruiz", rol: "Bodega" },
   { id: 5, uuid: "7b3f0e92-1c5d-4a8b-9f64-3e2d1a0c5b75", nombre: "Patricia", apellido: "Lara", rol: "Bodega" },
 ];
@@ -64,7 +63,7 @@ const filasProductos: FilaProducto[] = [
   ["SKU-MOC-TAR-156", "Mochila para laptop 15.6\"", "Targus", "Compartimento acolchado y repelente al agua", "Accesorios", "Mochilas y fundas", 599, 11, 5, "2026-04-14T17:30:00Z"],
 ];
 
-export const productosMock: Producto[] = filasProductos.map(
+export const productosMock: ProductoMovimiento[] = filasProductos.map(
   ([sku, nombre, marca, descripcion, categoria, subcategoria, precio, stockActual, stockMinimo, createdAt], indice) => ({
     id: indice + 1,
     uuid: `3d9a6f10-2c4b-4e7a-8b15-${String(indice + 1).padStart(12, "0")}`,

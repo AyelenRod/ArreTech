@@ -8,9 +8,10 @@ import { DataTable, TableCard } from "@/components/ui/DataTable";
 import { FilterTabs, type OpcionFiltro } from "@/components/ui/FilterTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TablePagination, paginar } from "@/components/ui/TablePagination";
+import type { SesionUsuario } from "@/lib/auth/tipos";
 import { descargarCsv } from "@/lib/csv";
 import type { ResultadoMovimiento } from "../services/movimientos.service";
-import type { FiltrosMovimientos as Filtros, MovimientoListado, Producto, TabMovimientos } from "../types";
+import type { FiltrosMovimientos as Filtros, MovimientoListado, ProductoMovimiento, TabMovimientos } from "../types";
 import {
   FILTROS_MOVIMIENTOS_INICIALES,
   TAMANO_PAGINA,
@@ -36,18 +37,18 @@ const etiquetasTab: Record<TabMovimientos, string> = {
 
 interface MovimientosViewProps {
   movimientosIniciales: MovimientoListado[];
-  productosIniciales: Producto[];
-  responsable: string;
+  productosIniciales: ProductoMovimiento[];
+  sesion: SesionUsuario;
 }
 
-function describirCriticos(productos: Producto[]): string {
+function describirCriticos(productos: ProductoMovimiento[]): string {
   const nombres = productos.slice(0, 3).map((producto) => producto.nombre);
   const restantes = productos.length - nombres.length;
   const lista = restantes > 0 ? `${nombres.join(", ")} y ${restantes} más` : nombres.join(", ");
   return `${lista}. Registra una entrada o revisa los mínimos en el catálogo.`;
 }
 
-export function MovimientosView({ movimientosIniciales, productosIniciales, responsable }: MovimientosViewProps) {
+export function MovimientosView({ movimientosIniciales, productosIniciales, sesion }: MovimientosViewProps) {
   const [movimientos, setMovimientos] = useState(movimientosIniciales);
   const [productos, setProductos] = useState(productosIniciales);
   const [tab, setTab] = useState<TabMovimientos>("todos");
@@ -176,7 +177,7 @@ export function MovimientosView({ movimientosIniciales, productosIniciales, resp
         onCerrar={() => setFormularioAbierto(false)}
         onCreado={agregarMovimiento}
         productos={productosOrdenados}
-        responsable={responsable}
+        sesion={sesion}
       />
     </>
   );

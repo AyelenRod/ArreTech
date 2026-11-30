@@ -1,4 +1,3 @@
-import { usuariosMock } from "@/features/usuarios/mocks";
 import type { AccionAuditoria, ActorAuditoria, EventoAuditoria, ModuloAuditoria, SeveridadAuditoria } from "./types";
 
 export const FECHA_CORTE_MOCK = "2026-11-21T18:00:00-06:00";
@@ -72,13 +71,16 @@ const plantillas = {
 
 type ClavePlantilla = keyof typeof plantillas;
 
-const actores: ActorAuditoria[] = usuariosMock.map(({ nombre, apellido, correo, rol }) => ({
-  nombre: `${nombre} ${apellido}`,
-  correo,
-  rol,
-}));
-
-const actoresActivos = actores.filter((_, indice) => usuariosMock[indice].estatus === "activo");
+const actores: ActorAuditoria[] = [
+  { nombre: "Carlos Mendoza", correo: "carlos.mendoza@arretech.mx", rol: "Administrador" },
+  { nombre: "María Torres", correo: "maria.torres@arretech.mx", rol: "Ventas/Caja" },
+  { nombre: "Ana Ruiz", correo: "ana.ruiz@arretech.mx", rol: "Bodega" },
+  { nombre: "Rigoberto Molina", correo: "rigoberto.molina@arretech.mx", rol: "Técnicos" },
+  { nombre: "David Suárez", correo: "david.suarez@arretech.mx", rol: "Técnicos" },
+  { nombre: "Melissa Castillo", correo: "melissa.castillo@arretech.mx", rol: "Técnicos" },
+  { nombre: "Andrea Ramos", correo: "andrea.ramos@arretech.mx", rol: "Ventas/Caja" },
+  { nombre: "Patricia Lara", correo: "patricia.lara@arretech.mx", rol: "Bodega" },
+];
 
 const eventosDestacados: { plantilla: Plantilla; actor: ActorAuditoria; fecha: string }[] = [
   { plantilla: plantillas.stockCritico, actor: actores[0], fecha: "2026-11-21T14:32:00-06:00" },
@@ -138,7 +140,7 @@ const fechas = [
 
 const eventosGenerados = [...restoDeHoy, ...historico].map((clave, indice) => ({
   plantilla: plantillas[clave],
-  actor: actoresActivos[(indice * 7) % actoresActivos.length],
+  actor: actores[(indice * 7) % actores.length],
   fecha: fechas[indice],
 }));
 

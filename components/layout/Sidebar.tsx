@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { Cpu } from "lucide-react";
 import { esRutaActiva, navegacion, rutaInicial } from "@/config/navigation";
 import { cn } from "@/lib/cn";
-import type { EstadoSistema } from "@/lib/mock-session";
+import type { EstadoSistema } from "@/lib/mock-sistema";
 
 interface SidebarProps {
   estadoSistema: EstadoSistema;

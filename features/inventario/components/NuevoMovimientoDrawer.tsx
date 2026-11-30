@@ -3,8 +3,9 @@
 import { Input, Radio, RadioGroup, Select, SelectItem } from "@heroui/react";
 import { useState } from "react";
 import { FormOverlay, type DatosFormulario } from "@/components/ui/FormOverlay";
+import type { SesionUsuario } from "@/lib/auth/tipos";
 import { crearMovimiento, type ResultadoMovimiento } from "../services/movimientos.service";
-import type { MotivoMovimiento, Producto, TipoMovimiento } from "../types";
+import type { MotivoMovimiento, ProductoMovimiento, TipoMovimiento } from "../types";
 import {
   etiquetasMotivo,
   etiquetasTipo,
@@ -19,8 +20,8 @@ interface NuevoMovimientoDrawerProps {
   abierto: boolean;
   onCerrar: () => void;
   onCreado: (resultado: ResultadoMovimiento) => void;
-  productos: Producto[];
-  responsable: string;
+  productos: ProductoMovimiento[];
+  sesion: SesionUsuario;
 }
 
 const ejemplosReferencia: Record<MotivoMovimiento, string> = {
@@ -36,7 +37,7 @@ export function NuevoMovimientoDrawer({
   onCerrar,
   onCreado,
   productos,
-  responsable,
+  sesion,
 }: NuevoMovimientoDrawerProps) {
   const enviar = async (datos: DatosFormulario) => {
     const resultado = await crearMovimiento({
@@ -45,7 +46,7 @@ export function NuevoMovimientoDrawer({
       motivo: datos.motivo as MotivoMovimiento,
       cantidad: Number(datos.cantidad),
       referencia: datos.referencia || null,
-    });
+    }, sesion);
     onCreado(resultado);
   };
 
@@ -55,7 +56,7 @@ export function NuevoMovimientoDrawer({
       onCerrar={onCerrar}
       variante="drawer"
       titulo="Nuevo movimiento"
-      descripcion={`Se registrará a nombre de ${responsable}. Las salidas no pueden dejar el stock en negativo.`}
+      descripcion={`Se registrará a nombre de ${sesion.nombre} ${sesion.apellido}. Las salidas no pueden dejar el stock en negativo.`}
       textoEnviar="Registrar movimiento"
       onEnviar={enviar}
     >
@@ -65,7 +66,7 @@ export function NuevoMovimientoDrawer({
 }
 
 /** Vive dentro del drawer: su estado se reinicia cada vez que se cierra. */
-function CamposMovimiento({ productos }: { productos: Producto[] }) {
+function CamposMovimiento({ productos }: { productos: ProductoMovimiento[] }) {
   const [idProducto, setIdProducto] = useState("");
   const [tipo, setTipo] = useState<TipoMovimiento>("entrada");
   const [motivo, setMotivo] = useState<MotivoMovimiento | "">("compra");

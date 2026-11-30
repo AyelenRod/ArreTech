@@ -1,4 +1,4 @@
-import type { RolSistema } from "@/lib/mock-session";
+import type { RolSistema } from "@/lib/auth/tipos";
 
 /** Enum `estado_ticket` de la BD. */
 export type EstadoTicket = "recibido" | "en_reparacion" | "terminado" | "entregado";

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { MovimientosView } from "@/features/inventario/components/MovimientosView";
-import { obtenerMovimientos } from "@/features/inventario/services/movimientos.service";
-import { obtenerProductos } from "@/features/inventario/services/productos.service";
-import { obtenerSesion } from "@/lib/mock-session";
+import { obtenerMovimientos, obtenerProductosMovimiento } from "@/features/inventario/services/movimientos.service";
+import { obtenerSesion } from "@/lib/auth/sesion";
 
 export const metadata: Metadata = {
   title: "Movimientos de inventario",
@@ -11,14 +10,14 @@ export const metadata: Metadata = {
 export default async function MovimientosPage() {
   const [movimientos, productos, sesion] = await Promise.all([
     obtenerMovimientos(),
-    obtenerProductos(),
+    obtenerProductosMovimiento(),
     obtenerSesion(),
   ]);
   return (
     <MovimientosView
       movimientosIniciales={movimientos}
       productosIniciales={productos}
-      responsable={`${sesion.nombre} ${sesion.apellido}`}
+      sesion={sesion}
     />
   );
 }

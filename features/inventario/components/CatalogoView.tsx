@@ -9,24 +9,22 @@ import { FilterTabs, type OpcionFiltro } from "@/components/ui/FilterTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TablePagination, paginar } from "@/components/ui/TablePagination";
 import { descargarCsv } from "@/lib/csv";
-import type { FiltrosCatalogo as Filtros, Producto, TabCatalogo } from "../types";
+import type { FiltrosCatalogo as Filtros, Producto } from "../types";
 import {
-  CATEGORIAS,
   FILTROS_CATALOGO_INICIALES,
+  TAB_TODOS,
   TAMANO_PAGINA,
   calcularKpisCatalogo,
   columnasCsvProductos,
-  contarPorCategoria,
+  filtrarPorCategoria,
   filtrarProductos,
-  obtenerMarcas,
-  obtenerSubcategorias,
+  obtenerCategorias,
+  ordenarProductos,
 } from "../utils";
 import { columnasProductos } from "./columnasProductos";
 import { FiltrosCatalogo } from "./FiltrosCatalogo";
 import { KpisCatalogo } from "./KpisCatalogo";
 import { NuevoProductoDrawer } from "./NuevoProductoDrawer";
-
-const tabs: TabCatalogo[] = ["todos", ...CATEGORIAS];
 
 function plural(cantidad: number, singular: string, plural: string): string {
   return `${cantidad} ${cantidad === 1 ? singular : plural}`;
@@ -34,30 +32,26 @@ function plural(cantidad: number, singular: string, plural: string): string {
 
 export function CatalogoView({ productosIniciales }: { productosIniciales: Producto[] }) {
   const [productos, setProductos] = useState(productosIniciales);
-  const [tab, setTab] = useState<TabCatalogo>("todos");
+  const [tab, setTab] = useState(TAB_TODOS);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_CATALOGO_INICIALES);
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
 
   const kpis = useMemo(() => calcularKpisCatalogo(productos), [productos]);
-  const conteos = useMemo(() => contarPorCategoria(productos), [productos]);
-  const subcategorias = useMemo(() => obtenerSubcategorias(productos, tab), [productos, tab]);
-  const marcas = useMemo(() => obtenerMarcas(productos), [productos]);
-  const skus = useMemo(() => productos.map((producto) => producto.sku), [productos]);
+  const categorias = useMemo(() => obtenerCategorias(productos), [productos]);
   const filtrados = useMemo(() => filtrarProductos(productos, tab, filtros), [productos, tab, filtros]);
 
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANO_PAGINA));
   const paginaVisible = Math.min(pagina, totalPaginas);
 
-  const opcionesTab: OpcionFiltro<TabCatalogo>[] = tabs.map((valor) => ({
+  const opcionesTab: OpcionFiltro<string>[] = [TAB_TODOS, ...categorias].map((valor) => ({
     valor,
-    etiqueta: valor === "todos" ? "Todos" : valor,
-    conteo: conteos[valor],
+    etiqueta: valor === TAB_TODOS ? "Todos" : valor,
+    conteo: filtrarPorCategoria(productos, valor).length,
   }));
 
-  const cambiarTab = (valor: TabCatalogo) => {
+  const cambiarTab = (valor: string) => {
     setTab(valor);
-    setFiltros((actuales) => ({ ...actuales, subcategoria: "" }));
     setPagina(1);
   };
 
@@ -68,22 +62,16 @@ export function CatalogoView({ productosIniciales }: { productosIniciales: Produ
 
   const limpiarFiltros = () => {
     setFiltros(FILTROS_CATALOGO_INICIALES);
-    setTab("todos");
-    setPagina(1);
+    cambiarTab(TAB_TODOS);
   };
 
   const verCriticos = () => {
-    setTab("todos");
     setFiltros({ ...FILTROS_CATALOGO_INICIALES, nivel: "critico" });
-    setPagina(1);
-  };
-
-  const exportar = () => {
-    descargarCsv("catalogo-productos", columnasCsvProductos, filtrados);
+    cambiarTab(TAB_TODOS);
   };
 
   const agregarProducto = (producto: Producto) => {
-    setProductos((actuales) => [...actuales, producto].sort((a, b) => a.sku.localeCompare(b.sku, "es")));
+    setProductos((actuales) => ordenarProductos([...actuales, producto]));
   };
 
   return (
@@ -97,7 +85,7 @@ export function CatalogoView({ productosIniciales }: { productosIniciales: Produ
             <ActionButton
               variante="secundario"
               icono={<Download />}
-              onPress={exportar}
+              onPress={() => descargarCsv("catalogo-productos", columnasCsvProductos, filtrados)}
               isDisabled={filtrados.length === 0}
             >
               Exportar listado
@@ -113,13 +101,7 @@ export function CatalogoView({ productosIniciales }: { productosIniciales: Produ
 
       <FilterTabs opciones={opcionesTab} valor={tab} onChange={cambiarTab} etiquetaAccesible="Filtrar por categoría" />
 
-      <FiltrosCatalogo
-        filtros={filtros}
-        subcategorias={subcategorias}
-        marcas={marcas}
-        onChange={cambiarFiltros}
-        onLimpiar={limpiarFiltros}
-      />
+      <FiltrosCatalogo filtros={filtros} onChange={cambiarFiltros} onLimpiar={limpiarFiltros} />
 
       <TableCard
         pie={
@@ -159,7 +141,6 @@ export function CatalogoView({ productosIniciales }: { productosIniciales: Produ
         abierto={formularioAbierto}
         onCerrar={() => setFormularioAbierto(false)}
         onCreado={agregarProducto}
-        skusExistentes={skus}
       />
     </>
   );

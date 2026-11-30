@@ -8,6 +8,7 @@ import { DataTable, TableCard } from "@/components/ui/DataTable";
 import { FilterTabs, type OpcionFiltro } from "@/components/ui/FilterTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TablePagination, paginar } from "@/components/ui/TablePagination";
+import type { SesionUsuario } from "@/lib/auth/tipos";
 import { descargarCsv } from "@/lib/csv";
 import type { CatalogosNuevoTicket } from "../services/catalogos.service";
 import type { DatosVerificacionPiezas, FiltrosTickets as Filtros, TabTickets, TicketListado } from "../types";
@@ -34,7 +35,7 @@ interface TicketsViewProps {
   catalogos: CatalogosNuevoTicket;
   verificacionPiezas: DatosVerificacionPiezas;
   fechaCorte: string;
-  registradoPor: string;
+  sesion: SesionUsuario;
 }
 
 export function TicketsView({
@@ -42,7 +43,7 @@ export function TicketsView({
   catalogos,
   verificacionPiezas,
   fechaCorte,
-  registradoPor,
+  sesion,
 }: TicketsViewProps) {
   const [tickets, setTickets] = useState(ticketsIniciales);
   const [tab, setTab] = useState<TabTickets>("todos");
@@ -176,7 +177,7 @@ export function TicketsView({
         onCerrar={() => setFormularioAbierto(false)}
         onCreado={agregarTicket}
         catalogos={catalogos}
-        registradoPor={registradoPor}
+        sesion={sesion}
       />
     </>
   );

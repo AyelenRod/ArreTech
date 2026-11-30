@@ -1,8 +1,10 @@
 "use client";
 
-import { Avatar, Badge, Button, Input } from "@heroui/react";
+import { Badge, Button, Input } from "@heroui/react";
 import { Bell, Menu, Search, Settings } from "lucide-react";
-import type { Notificaciones, SesionUsuario } from "@/lib/mock-session";
+import type { SesionUsuario } from "@/lib/auth/tipos";
+import type { Notificaciones } from "@/lib/mock-sistema";
+import { MenuCuenta } from "./MenuCuenta";
 
 interface NavbarProps {
   sesion: SesionUsuario;
@@ -66,21 +68,7 @@ export function Navbar({ sesion, notificaciones, onAbrirMenu }: NavbarProps) {
           <Settings className="size-5 text-default-600" />
         </Button>
 
-        <div className="flex min-w-0 items-center gap-3 sm:border-l sm:border-default-200 sm:pl-3">
-          <div className="hidden min-w-0 text-right md:block">
-            <p className="truncate text-sm font-semibold text-default-900">
-              {sesion.nombre} {sesion.apellido}
-            </p>
-            <p className="truncate text-xs text-default-500">{sesion.rol}</p>
-          </div>
-          <Avatar
-            name={sesion.iniciales}
-            getInitials={(nombre) => nombre}
-            size="sm"
-            color="primary"
-            className="shrink-0"
-          />
-        </div>
+        <MenuCuenta sesion={sesion} />
       </div>
     </header>
   );

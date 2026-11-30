@@ -1,4 +1,4 @@
-import type { RolSistema } from "@/lib/mock-session";
+import type { RolSistema } from "@/lib/auth/tipos";
 
 /** Enum `tipo_movimiento_enum` de la BD. */
 export type TipoMovimiento = "entrada" | "salida";
@@ -12,8 +12,19 @@ export type CategoriaProducto = "Refacciones" | "Equipos" | "Consumibles" | "Acc
 /** Derivado de `stock_actual` y `stock_minimo`; no es columna. */
 export type NivelStock = "optimo" | "bajo" | "critico";
 
-/** Fila de `productos`. `sku`, `marca` y `subcategoria` son columnas propuestas, pendientes de backend. */
 export interface Producto {
+  uuid: string;
+  nombre: string;
+  descripcion: string | null;
+  categoria: string | null;
+  precio: number;
+  stockActual: number;
+  stockMinimo: number;
+}
+
+export type NuevoProducto = Omit<Producto, "uuid">;
+
+export interface ProductoMovimiento {
   id: number;
   uuid: string;
   sku: string;
@@ -27,18 +38,6 @@ export interface Producto {
   stockMinimo: number;
   createdAt: string;
   deletedAt: string | null;
-}
-
-export interface NuevoProducto {
-  sku: string;
-  nombre: string;
-  marca: string;
-  descripcion: string | null;
-  categoria: CategoriaProducto;
-  subcategoria: string;
-  precio: number;
-  stockActual: number;
-  stockMinimo: number;
 }
 
 /** Fila de `movimientos_inventario`. `motivo` es columna propuesta. */
@@ -64,7 +63,7 @@ export interface UsuarioInventario {
 }
 
 export interface MovimientoListado extends Movimiento {
-  producto: Pick<Producto, "sku" | "nombre" | "marca" | "descripcion">;
+  producto: Pick<ProductoMovimiento, "sku" | "nombre" | "marca" | "descripcion">;
   responsable: { id: number; nombre: string; nombreCorto: string; rol: RolSistema | null };
   /** Stock del producto justo después del movimiento; se deriva del historial. */
   stockResultante: number;
@@ -78,13 +77,9 @@ export interface NuevoMovimiento {
   referencia: string | null;
 }
 
-export type TabCatalogo = "todos" | CategoriaProducto;
-
 export interface FiltrosCatalogo {
   busqueda: string;
-  subcategoria: string;
   nivel: NivelStock | "";
-  marca: string;
 }
 
 export interface KpisCatalogo {
