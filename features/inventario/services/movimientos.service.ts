@@ -1,6 +1,12 @@
-import { obtenerSesion } from "@/lib/mock-session";
+import type { SesionUsuario } from "@/lib/auth/tipos";
 import { movimientosMock, productosMock, usuariosMock } from "../mocks";
-import type { Movimiento, MovimientoListado, NuevoMovimiento, Producto } from "../types";
+import type {
+  Movimiento,
+  MovimientoListado,
+  NuevoMovimiento,
+  ProductoMovimiento,
+  UsuarioInventario,
+} from "../types";
 import { cantidadConSigno, formatearUnidades, motivosPorTipo, stockTrasMovimiento } from "../utils";
 
 function armarResponsable(idUsuario: number): MovimientoListado["responsable"] {
@@ -14,7 +20,7 @@ function armarResponsable(idUsuario: number): MovimientoListado["responsable"] {
   };
 }
 
-function armarListado(movimiento: Movimiento, producto: Producto, stockResultante: number): MovimientoListado {
+function armarListado(movimiento: Movimiento, producto: ProductoMovimiento, stockResultante: number): MovimientoListado {
   return {
     ...movimiento,
     producto: {
@@ -53,11 +59,25 @@ export async function obtenerMovimientos(): Promise<MovimientoListado[]> {
 
 export interface ResultadoMovimiento {
   movimiento: MovimientoListado;
-  producto: Producto;
+  producto: ProductoMovimiento;
 }
 
-/** El responsable es el usuario de la sesión; el backend lo tomará del token. */
-export async function crearMovimiento(datos: NuevoMovimiento): Promise<ResultadoMovimiento> {
+function obtenerUsuarioSesion({ uuid, nombre, apellido, rol }: SesionUsuario): UsuarioInventario {
+  const existente = usuariosMock.find((u) => u.uuid === uuid);
+  if (existente) return existente;
+
+  const usuario = { id: Math.max(0, ...usuariosMock.map((u) => u.id)) + 1, uuid, nombre, apellido, rol };
+  usuariosMock.push(usuario);
+  return usuario;
+}
+
+export async function obtenerProductosMovimiento(): Promise<ProductoMovimiento[]> {
+  return productosMock
+    .filter((producto) => producto.deletedAt === null)
+    .sort((a, b) => a.sku.localeCompare(b.sku, "es"));
+}
+
+export async function crearMovimiento(datos: NuevoMovimiento, sesion: SesionUsuario): Promise<ResultadoMovimiento> {
   const producto = productosMock.find((p) => p.id === datos.idProducto && p.deletedAt === null);
   if (!producto) throw new Error("El producto seleccionado ya no existe en el catálogo.");
   if (!Number.isInteger(datos.cantidad) || datos.cantidad <= 0) {
@@ -73,9 +93,7 @@ export async function crearMovimiento(datos: NuevoMovimiento): Promise<Resultado
     );
   }
 
-  const sesion = await obtenerSesion();
-  const usuario = usuariosMock.find((u) => u.uuid === sesion.uuid);
-  if (!usuario) throw new Error("No se encontró al usuario de la sesión.");
+  const usuario = obtenerUsuarioSesion(sesion);
 
   const movimiento: Movimiento = {
     ...datos,

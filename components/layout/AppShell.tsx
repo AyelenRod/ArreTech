@@ -2,7 +2,8 @@
 
 import { Drawer, DrawerContent } from "@heroui/react";
 import { useState } from "react";
-import type { EstadoSistema, Notificaciones, SesionUsuario } from "@/lib/mock-session";
+import type { SesionUsuario } from "@/lib/auth/tipos";
+import type { EstadoSistema, Notificaciones } from "@/lib/mock-sistema";
 import { Navbar } from "./Navbar";
 import { Sidebar } from "./Sidebar";
 

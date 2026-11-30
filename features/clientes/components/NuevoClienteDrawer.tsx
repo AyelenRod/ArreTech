@@ -2,33 +2,25 @@
 
 import { Input } from "@heroui/react";
 import { FormOverlay, type DatosFormulario } from "@/components/ui/FormOverlay";
-import { FormSelect } from "@/components/ui/FormSelect";
-import { crearCliente } from "../services/clientes.service";
-import type { ClienteListado, TipoCliente } from "../types";
-import { etiquetasTipo, normalizarRfc, validarNuevoCliente } from "../utils";
+import { crearCliente } from "../services/clientes.actions";
+import type { Cliente } from "../types";
+import { validarNuevoCliente } from "../utils";
 
 interface NuevoClienteDrawerProps {
   abierto: boolean;
   onCerrar: () => void;
-  onCreado: (cliente: ClienteListado) => void;
+  onCreado: (cliente: Cliente) => void;
 }
-
-const opcionesTipo = (Object.keys(etiquetasTipo) as TipoCliente[]).map((valor) => ({
-  valor,
-  etiqueta: `${etiquetasTipo[valor].tipo} (${etiquetasTipo[valor].regimen.toLowerCase()})`,
-}));
 
 export function NuevoClienteDrawer({ abierto, onCerrar, onCreado }: NuevoClienteDrawerProps) {
   const enviar = async (datos: DatosFormulario) => {
-    const cliente = await crearCliente({
+    const resultado = await crearCliente({
       nombre: datos.nombre,
       telefono: datos.telefono || null,
       correo: datos.correo || null,
-      tipo: datos.tipo as TipoCliente,
-      ciudad: datos.ciudad,
-      rfc: datos.rfc ? normalizarRfc(datos.rfc) : null,
     });
-    onCreado(cliente);
+    if (!resultado.ok) throw new Error(resultado.mensaje);
+    onCreado(resultado.datos);
   };
 
   return (
@@ -51,7 +43,6 @@ export function NuevoClienteDrawer({ abierto, onCerrar, onCreado }: NuevoCliente
         maxLength={150}
         isRequired
       />
-      <FormSelect name="tipo" etiqueta="Tipo de cliente" opciones={opcionesTipo} isRequired />
       <Input
         name="telefono"
         type="tel"
@@ -70,24 +61,6 @@ export function NuevoClienteDrawer({ abierto, onCerrar, onCreado }: NuevoCliente
         placeholder="contacto@empresa.mx"
         variant="bordered"
         maxLength={255}
-      />
-      <Input
-        name="ciudad"
-        label="Ciudad"
-        labelPlacement="outside-top"
-        placeholder="Ej. Tuxtla Gutiérrez"
-        variant="bordered"
-        maxLength={100}
-        isRequired
-      />
-      <Input
-        name="rfc"
-        label="RFC"
-        labelPlacement="outside-top"
-        placeholder="Opcional · 12 (moral) o 13 (física) caracteres"
-        variant="bordered"
-        maxLength={13}
-        classNames={{ input: "uppercase placeholder:normal-case" }}
       />
     </FormOverlay>
   );

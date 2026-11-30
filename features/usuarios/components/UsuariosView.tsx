@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArrowRight, Download, Plus, RefreshCw } from "lucide-react";
+import { Archive, ArrowRight, Download, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ActionBanner } from "@/components/ui/ActionBanner";
 import { ActionButton } from "@/components/ui/ActionButton";
@@ -9,14 +9,15 @@ import { FilterTabs, type OpcionFiltro } from "@/components/ui/FilterTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { paginar, TablePagination } from "@/components/ui/TablePagination";
 import { descargarCsv } from "@/lib/csv";
-import type { FiltrosUsuarios as Filtros, TabUsuarios, Usuario } from "../types";
+import type { FiltrosUsuarios as Filtros, Rol, Usuario } from "../types";
 import {
   calcularKpisUsuarios,
   columnasCsvUsuarios,
   FILTROS_INICIALES,
-  filtrarPorTab,
+  filtrarPorRol,
   filtrarUsuarios,
-  tabsUsuarios,
+  ROL_ADMINISTRADOR,
+  TAB_TODOS,
   TAMANO_PAGINA,
 } from "../utils";
 import { crearColumnasUsuarios } from "./columnasUsuarios";
@@ -25,25 +26,24 @@ import { KpisUsuarios } from "./KpisUsuarios";
 
 interface UsuariosViewProps {
   usuarios: Usuario[];
-  fechaCorte: string;
+  roles: Rol[];
 }
 
-export function UsuariosView({ usuarios, fechaCorte }: UsuariosViewProps) {
-  const [tab, setTab] = useState<TabUsuarios>("todos");
+export function UsuariosView({ usuarios, roles }: UsuariosViewProps) {
+  const [tab, setTab] = useState(TAB_TODOS);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES);
   const [pagina, setPagina] = useState(1);
 
   const kpis = useMemo(() => calcularKpisUsuarios(usuarios), [usuarios]);
-  const columnas = useMemo(() => crearColumnasUsuarios(fechaCorte), [fechaCorte]);
+  const columnas = useMemo(() => crearColumnasUsuarios(roles), [roles]);
   const filtrados = useMemo(() => filtrarUsuarios(usuarios, tab, filtros), [usuarios, tab, filtros]);
+  const opcionesRol = roles.map(({ nombre }) => ({ valor: nombre, etiqueta: nombre }));
 
-  const opcionesTab: OpcionFiltro<TabUsuarios>[] = (Object.keys(tabsUsuarios) as TabUsuarios[]).map((valor) => ({
-    valor,
-    etiqueta: tabsUsuarios[valor].etiqueta,
-    conteo: filtrarPorTab(usuarios, valor).length,
-  }));
+  const opcionesTab: OpcionFiltro<string>[] = [{ valor: TAB_TODOS, etiqueta: "Todos" }, ...opcionesRol].map(
+    (opcion) => ({ ...opcion, conteo: filtrarPorRol(usuarios, opcion.valor).length }),
+  );
 
-  const cambiarTab = (valor: TabUsuarios) => {
+  const cambiarTab = (valor: string) => {
     setTab(valor);
     setPagina(1);
   };
@@ -53,7 +53,7 @@ export function UsuariosView({ usuarios, fechaCorte }: UsuariosViewProps) {
     setPagina(1);
   };
 
-  const reiniciarFiltros = (tabDestino: TabUsuarios) => {
+  const reiniciarFiltros = (tabDestino: string) => {
     setFiltros(FILTROS_INICIALES);
     cambiarTab(tabDestino);
   };
@@ -63,7 +63,7 @@ export function UsuariosView({ usuarios, fechaCorte }: UsuariosViewProps) {
       <PageHeader
         migas={[{ etiqueta: "Administración" }, { etiqueta: "Usuarios y Roles" }]}
         titulo="Usuarios y Roles"
-        descripcion="Usuarios del sistema, roles y permisos por módulo."
+        descripcion="Usuarios del sistema y sus roles."
         acciones={
           <>
             <ActionButton
@@ -88,7 +88,12 @@ export function UsuariosView({ usuarios, fechaCorte }: UsuariosViewProps) {
         etiquetaAccesible="Filtrar usuarios por rol"
       />
 
-      <FiltrosUsuarios filtros={filtros} onChange={cambiarFiltros} onLimpiar={() => reiniciarFiltros("todos")} />
+      <FiltrosUsuarios
+        filtros={filtros}
+        opcionesRol={opcionesRol}
+        onChange={cambiarFiltros}
+        onLimpiar={() => reiniciarFiltros(TAB_TODOS)}
+      />
 
       <TableCard
         pie={
@@ -112,17 +117,12 @@ export function UsuariosView({ usuarios, fechaCorte }: UsuariosViewProps) {
 
       <ActionBanner
         icono={<Archive />}
-        titulo={`${kpis.administradores} cuentas con acceso de administrador`}
-        descripcion={`${kpis.administradores} usuarios tienen rol de administrador con acceso total al sistema. Revisa periódicamente quiénes tienen este rol y actualiza sus permisos.`}
+        titulo={`${kpis.administradores} ${kpis.administradores === 1 ? "cuenta con" : "cuentas con"} acceso de administrador`}
+        descripcion="Revisa periódicamente quiénes tienen este rol."
         acciones={
-          <>
-            <ActionButton variante="secundario" icono={<RefreshCw />}>
-              Revisar accesos
-            </ActionButton>
-            <ActionButton iconoFinal={<ArrowRight />} onPress={() => reiniciarFiltros("administradores")}>
-              Ver administradores
-            </ActionButton>
-          </>
+          <ActionButton iconoFinal={<ArrowRight />} onPress={() => reiniciarFiltros(ROL_ADMINISTRADOR)}>
+            Ver administradores
+          </ActionButton>
         }
       />
     </>

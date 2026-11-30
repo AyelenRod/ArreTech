@@ -1,7 +1,18 @@
+import { Suspense } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { obtenerEstadoSistema, obtenerNotificaciones, obtenerSesion } from "@/lib/mock-session";
+import { IndicadorCarga } from "@/components/ui/IndicadorCarga";
+import { obtenerSesion } from "@/lib/auth/sesion";
+import { obtenerEstadoSistema, obtenerNotificaciones } from "@/lib/mock-sistema";
 
-export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<IndicadorCarga mensaje="Cargando…" />}>
+      <PanelConSesion>{children}</PanelConSesion>
+    </Suspense>
+  );
+}
+
+async function PanelConSesion({ children }: { children: React.ReactNode }) {
   const [sesion, estadoSistema, notificaciones] = await Promise.all([
     obtenerSesion(),
     obtenerEstadoSistema(),

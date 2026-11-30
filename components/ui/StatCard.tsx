@@ -39,6 +39,16 @@ export function StatCard({ titulo, valor, icono, tono = "neutro", tonoValor = to
   );
 }
 
-export function StatGrid({ children }: { children: React.ReactNode }) {
-  return <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</section>;
+const clasesColumnas = {
+  3: "xl:grid-cols-3",
+  4: "xl:grid-cols-4",
+};
+
+interface StatGridProps {
+  children: React.ReactNode;
+  columnas?: keyof typeof clasesColumnas;
+}
+
+export function StatGrid({ children, columnas = 4 }: StatGridProps) {
+  return <section className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2", clasesColumnas[columnas])}>{children}</section>;
 }

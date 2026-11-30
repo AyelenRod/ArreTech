@@ -1,4 +1,4 @@
-import { obtenerSesion } from "@/lib/mock-session";
+import type { SesionUsuario } from "@/lib/auth/tipos";
 import { obtenerIniciales } from "@/lib/format";
 import {
   FECHA_CORTE_MOCK,
@@ -17,6 +17,7 @@ import type {
   TicketDetalle,
   TicketListado,
   TicketServicio,
+  UsuarioTicket,
 } from "../types";
 import { esManoDeObra, esTecnicoAsignable, obtenerFolioTicket } from "../utils";
 
@@ -117,15 +118,30 @@ export async function obtenerTicket(uuid: string): Promise<TicketDetalle | null>
  * `id_usuario` es obligatorio en la BD: si no se elige técnico, queda a nombre de quien registra.
  * Quien registra se guarda en la columna propuesta `id_usuario_recepcion`.
  */
-export async function crearTicket(datos: NuevoTicket): Promise<TicketListado> {
+function obtenerUsuarioSesion({ uuid, nombre, apellido, rol }: SesionUsuario): UsuarioTicket {
+  const existente = usuariosMock.find((u) => u.uuid === uuid);
+  if (existente) return existente;
+
+  const usuario: UsuarioTicket = {
+    id: Math.max(0, ...usuariosMock.map((u) => u.id)) + 1,
+    uuid,
+    nombre,
+    apellido,
+    rol,
+    estado: "activo",
+    pendiente: { especialidad: null, certificacion: null, estacion: null },
+  };
+  usuariosMock.push(usuario);
+  return usuario;
+}
+
+export async function crearTicket(datos: NuevoTicket, sesion: SesionUsuario): Promise<TicketListado> {
   const cliente = clientesMock.find((c) => c.id === datos.idCliente);
   if (!cliente) throw new Error("El cliente seleccionado ya no existe.");
   if (!datos.descripcionProblema.trim()) throw new Error("Describe la falla reportada.");
   if (!datos.equipo.modelo.trim()) throw new Error("Indica el equipo o modelo.");
 
-  const sesion = await obtenerSesion();
-  const registra = usuariosMock.find((u) => u.uuid === sesion.uuid);
-  if (!registra) throw new Error("No se encontró al usuario de la sesión.");
+  const registra = obtenerUsuarioSesion(sesion);
 
   const idTecnico = datos.idUsuario ?? registra.id;
   const tecnico = usuariosMock.find((u) => u.id === idTecnico);

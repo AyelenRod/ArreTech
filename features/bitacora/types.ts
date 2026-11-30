@@ -1,4 +1,4 @@
-import type { RolSistema } from "@/lib/mock-session";
+import type { RolSistema } from "@/lib/auth/tipos";
 
 export type AccionAuditoria = "acceso" | "creacion" | "actualizacion" | "denegado";
 
