@@ -29,3 +29,17 @@ export interface KpisUsuarios {
   administradores: number;
   tecnicos: number;
 }
+
+export interface NuevoUsuario {
+  rolUuid: string;
+  numeroEmpleado: string | null;
+  nombre: string;
+  apellido: string;
+  correo: string;
+  contrasena: string;
+  telefono: string | null;
+}
+
+export type CambiosUsuario = Partial<
+  Pick<NuevoUsuario, "rolUuid" | "numeroEmpleado" | "nombre" | "apellido" | "telefono"> & { estado: EstadoUsuario }
+>;

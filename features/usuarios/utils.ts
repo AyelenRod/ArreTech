@@ -2,12 +2,15 @@ import type { OpcionSelect } from "@/components/ui/FilterBar";
 import type { Tono } from "@/components/ui/tonos";
 import type { RolSistema } from "@/lib/auth/tipos";
 import type { ColumnaCsv } from "@/lib/csv";
-import type { EstadoUsuario, FiltrosUsuarios, KpisUsuarios, Usuario } from "./types";
+import type { DatosFormulario } from "@/components/ui/FormOverlay";
+import type { CambiosUsuario, EstadoUsuario, FiltrosUsuarios, KpisUsuarios, Rol, Usuario } from "./types";
 
 export const TAMANO_PAGINA = 10;
 export const TAB_TODOS = "";
 export const ROL_ADMINISTRADOR: RolSistema = "Administrador";
 const ROL_TECNICO: RolSistema = "Técnicos";
+
+const PATRON_CORREO = /^[^\s@]+@(?:[^\s@.]+\.)+[A-Za-z]{2,}$/;
 
 export const FILTROS_INICIALES: FiltrosUsuarios = {
   busqueda: "",
@@ -75,3 +78,42 @@ export const columnasCsvUsuarios: ColumnaCsv<Usuario>[] = [
   { encabezado: "Rol", valor: (usuario) => usuario.rol },
   { encabezado: "Estado", valor: (usuario) => etiquetasEstado[usuario.estado] },
 ];
+
+export function validarCorreo(correo: string): string | null {
+  return correo && !PATRON_CORREO.test(correo) ? "Escribe un correo válido, por ejemplo nombre@arretech.com." : null;
+}
+
+export function valorOpcional(valor: string | undefined): string | null {
+  return valor ? valor : null;
+}
+
+export function buscarUuidRol(roles: Rol[], nombreRol: string): string | null {
+  return roles.find((rol) => rol.nombre === nombreRol)?.uuid ?? null;
+}
+
+export function calcularCambiosUsuario(
+  usuario: Usuario,
+  rolUuidActual: string | null,
+  datos: DatosFormulario,
+): CambiosUsuario {
+  const cambios: CambiosUsuario = {};
+  const numeroEmpleado = valorOpcional(datos.numeroEmpleado);
+  const telefono = valorOpcional(datos.telefono);
+
+  if (datos.rolUuid !== undefined && datos.rolUuid !== rolUuidActual) cambios.rolUuid = datos.rolUuid;
+  if (numeroEmpleado !== usuario.numeroEmpleado) cambios.numeroEmpleado = numeroEmpleado;
+  if (datos.nombre !== usuario.nombre) cambios.nombre = datos.nombre;
+  if (datos.apellido !== usuario.apellido) cambios.apellido = datos.apellido;
+  if (telefono !== usuario.telefono) cambios.telefono = telefono;
+  if (datos.estado !== undefined && datos.estado !== usuario.estado) cambios.estado = datos.estado as EstadoUsuario;
+
+  return cambios;
+}
+
+const etiquetasCamposOpcionales = { numeroEmpleado: "número de empleado", telefono: "teléfono" } as const;
+
+export function obtenerCamposNoVaciados(cambios: CambiosUsuario, actualizado: Usuario): string[] {
+  return (Object.keys(etiquetasCamposOpcionales) as (keyof typeof etiquetasCamposOpcionales)[])
+    .filter((campo) => cambios[campo] === null && actualizado[campo] !== null)
+    .map((campo) => etiquetasCamposOpcionales[campo]);
+}
