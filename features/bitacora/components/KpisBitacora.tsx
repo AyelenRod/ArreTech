@@ -1,20 +1,23 @@
-import { CircleCheck, ClipboardList, Timer, Wrench } from "lucide-react";
+import { ClipboardList, Layers, Users } from "lucide-react";
 import { StatCard, StatGrid } from "@/components/ui/StatCard";
 import { formatearNumero } from "@/lib/format";
 import type { KpisBitacora as Kpis } from "../types";
+import { obtenerPluralEntidad } from "../utils";
 
 export function KpisBitacora({ kpis }: { kpis: Kpis }) {
+  const entidad = kpis.entidadFrecuente;
+
   return (
-    <StatGrid>
+    <StatGrid columnas={3}>
       <StatCard titulo="Total eventos" valor={formatearNumero(kpis.total)} icono={<ClipboardList />} />
-      <StatCard titulo="Hoy" valor={formatearNumero(kpis.hoy)} icono={<Wrench />} />
-      <StatCard titulo="Inicios de sesión" valor={formatearNumero(kpis.iniciosSesionHoy)} icono={<CircleCheck />} />
+      <StatCard titulo="Usuarios distintos" valor={formatearNumero(kpis.usuariosDistintos)} icono={<Users />} />
       <StatCard
-        titulo="Cambios críticos"
-        valor={formatearNumero(kpis.criticosHoy)}
-        icono={<Timer />}
+        titulo="Entidad más frecuente"
+        valor={formatearNumero(kpis.eventosEntidadFrecuente)}
+        icono={<Layers />}
         tono="destacado"
         tonoValor="neutro"
+        detalle={entidad ? `Eventos de ${obtenerPluralEntidad(entidad).toLowerCase()}` : "Sin eventos"}
       />
     </StatGrid>
   );

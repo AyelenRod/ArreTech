@@ -1,18 +1,19 @@
-import { Info, TriangleAlert } from "lucide-react";
 import type { ColumnaTabla } from "@/components/ui/DataTable";
-import { InsigniaIcono } from "@/components/ui/InsigniaIcono";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { clasesTonoPunto } from "@/components/ui/tonos";
 import { cn } from "@/lib/cn";
 import { formatearFecha } from "@/lib/format";
-import type { EventoAuditoria } from "../types";
-import { etiquetasAccion, etiquetasSeveridad, formatearHora, modulosAuditoria } from "../utils";
+import type { EventoBitacora } from "../types";
+import {
+  formatearHora,
+  obtenerEtiquetaAccion,
+  obtenerEtiquetaEntidad,
+  obtenerReferencia,
+  obtenerTonoEntidad,
+  SIN_DATO,
+} from "../utils";
 
-const iconosSeveridad = {
-  critico: TriangleAlert,
-  informativo: Info,
-};
-
-export const columnasBitacora: ColumnaTabla<EventoAuditoria>[] = [
+export const columnasBitacora: ColumnaTabla<EventoBitacora>[] = [
   {
     clave: "evento",
     encabezado: "Evento",
@@ -21,48 +22,36 @@ export const columnasBitacora: ColumnaTabla<EventoAuditoria>[] = [
       <div className="flex flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <span
-            className={cn("size-2 shrink-0 rounded-full", clasesTonoPunto[modulosAuditoria[evento.modulo].tono])}
+            className={cn("size-2 shrink-0 rounded-full", clasesTonoPunto[obtenerTonoEntidad(evento.entidad)])}
             aria-hidden
           />
-          <span className="font-semibold text-primary-700">{evento.folio}</span>
+          <span className="font-semibold text-primary-700">{obtenerEtiquetaAccion(evento.accion)}</span>
         </span>
-        <span className="pl-4 text-xs text-default-500">{evento.tipo}</span>
+        <span className="pl-4 text-xs text-default-500" title={evento.entidadUuid}>
+          Ref. {obtenerReferencia(evento.entidadUuid)}
+        </span>
       </div>
     ),
   },
   {
     clave: "usuario",
     encabezado: "Usuario",
-    className: "min-w-52",
-    celda: ({ actor }) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="font-semibold text-default-900">{actor.nombre}</span>
-        <span className="break-all text-xs text-default-500">{actor.correo}</span>
-        <span className="text-xs text-default-500">{actor.rol}</span>
-      </div>
-    ),
+    className: "min-w-44",
+    celda: (evento) => <span className="font-semibold text-default-900">{evento.usuarioNombre ?? SIN_DATO}</span>,
   },
   {
-    clave: "accion",
-    encabezado: "Acción",
-    className: "min-w-48",
-    celda: (evento) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="font-semibold text-default-900">{etiquetasAccion[evento.accion]}</span>
-        <span className="text-default-600">{evento.detalle}</span>
-      </div>
-    ),
-  },
-  {
-    clave: "modulo",
-    encabezado: "Módulo",
+    clave: "entidad",
+    encabezado: "Entidad",
     sinSalto: true,
-    celda: (evento) => (
-      <div className="flex flex-col items-start gap-1.5">
-        <span className="text-default-900">{modulosAuditoria[evento.modulo].etiqueta}</span>
-        <InsigniaIcono icono={iconosSeveridad[evento.severidad]} etiqueta={etiquetasSeveridad[evento.severidad]} />
-      </div>
+    celda: ({ entidad }) => (
+      <StatusBadge etiqueta={obtenerEtiquetaEntidad(entidad)} tono={obtenerTonoEntidad(entidad)} />
     ),
+  },
+  {
+    clave: "detalle",
+    encabezado: "Detalle",
+    className: "min-w-64",
+    celda: (evento) => <span className="break-words text-default-600">{evento.detalle ?? SIN_DATO}</span>,
   },
   {
     clave: "fecha",
