@@ -2,24 +2,35 @@
 
 import { Plus, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { ActionButton } from "@/components/ui/ActionButton";
+import { NuevoTicketDrawer, type OpcionesCliente } from "@/features/tickets/components/NuevoTicketDrawer";
 
-export function AccionesPanel({ puedeCrearTickets }: { puedeCrearTickets: boolean }) {
+export function AccionesPanel({ clientes }: { clientes: OpcionesCliente | null }) {
   const router = useRouter();
   const [actualizando, iniciarActualizacion] = useTransition();
+  const [formularioAbierto, setFormularioAbierto] = useState(false);
+
+  const actualizar = () => iniciarActualizacion(() => router.refresh());
 
   return (
     <>
-      <ActionButton
-        variante="secundario"
-        icono={<RefreshCw />}
-        isLoading={actualizando}
-        onPress={() => iniciarActualizacion(() => router.refresh())}
-      >
+      <ActionButton variante="secundario" icono={<RefreshCw />} isLoading={actualizando} onPress={actualizar}>
         Actualizar datos
       </ActionButton>
-      {puedeCrearTickets && <ActionButton icono={<Plus />}>Nueva Orden de Servicio</ActionButton>}
+      {clientes && (
+        <>
+          <ActionButton icono={<Plus />} onPress={() => setFormularioAbierto(true)}>
+            Abrir ticket
+          </ActionButton>
+          <NuevoTicketDrawer
+            abierto={formularioAbierto}
+            onCerrar={() => setFormularioAbierto(false)}
+            onCreado={actualizar}
+            clientes={clientes}
+          />
+        </>
+      )}
     </>
   );
 }
