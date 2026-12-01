@@ -16,18 +16,39 @@ import {
   ordenarClientes,
   TAMANO_PAGINA,
 } from "../utils";
-import { columnasClientes } from "./columnasClientes";
+import { crearColumnasClientes } from "./columnasClientes";
+import { EditarClienteDrawer } from "./EditarClienteDrawer";
 import { KpisClientes } from "./KpisClientes";
 import { NuevoClienteDrawer } from "./NuevoClienteDrawer";
 
-export function ClientesView({ clientesIniciales }: { clientesIniciales: Cliente[] }) {
+interface ClientesViewProps {
+  clientesIniciales: Cliente[];
+  /** `clientes.gestionar`: Administrador y Ventas/Caja dan de alta y editan; Técnicos solo consultan. */
+  puedeGestionar: boolean;
+}
+
+export function ClientesView({ clientesIniciales, puedeGestionar }: ClientesViewProps) {
   const [clientes, setClientes] = useState(clientesIniciales);
   const [busqueda, setBusqueda] = useState("");
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
+  const [enEdicion, setEnEdicion] = useState<Cliente | null>(null);
+  const [edicionAbierta, setEdicionAbierta] = useState(false);
 
   const kpis = useMemo(() => calcularKpisClientes(clientes), [clientes]);
   const filtrados = useMemo(() => filtrarClientes(clientes, busqueda), [clientes, busqueda]);
+  const columnas = useMemo(
+    () =>
+      crearColumnasClientes(
+        puedeGestionar
+          ? (cliente) => {
+              setEnEdicion(cliente);
+              setEdicionAbierta(true);
+            }
+          : undefined,
+      ),
+    [puedeGestionar],
+  );
 
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANO_PAGINA));
   const paginaVisible = Math.min(pagina, totalPaginas);
@@ -39,6 +60,11 @@ export function ClientesView({ clientesIniciales }: { clientesIniciales: Cliente
 
   const agregarCliente = (cliente: Cliente) => {
     setClientes((actuales) => ordenarClientes([...actuales, cliente]));
+  };
+
+  const reemplazarCliente = (cliente: Cliente) => {
+    setClientes((actuales) => ordenarClientes(actuales.map((c) => (c.uuid === cliente.uuid ? cliente : c))));
+    setEnEdicion((actual) => (actual?.uuid === cliente.uuid ? cliente : actual));
   };
 
   return (
@@ -57,9 +83,11 @@ export function ClientesView({ clientesIniciales }: { clientesIniciales: Cliente
             >
               Exportar listado
             </ActionButton>
-            <ActionButton icono={<Plus />} onPress={() => setFormularioAbierto(true)}>
-              Nuevo Cliente
-            </ActionButton>
+            {puedeGestionar && (
+              <ActionButton icono={<Plus />} onPress={() => setFormularioAbierto(true)}>
+                Nuevo Cliente
+              </ActionButton>
+            )}
           </>
         }
       />
@@ -85,7 +113,7 @@ export function ClientesView({ clientesIniciales }: { clientesIniciales: Cliente
         }
       >
         <DataTable
-          columnas={columnasClientes}
+          columnas={columnas}
           filas={paginar(filtrados, paginaVisible, TAMANO_PAGINA)}
           obtenerClave={(cliente) => cliente.uuid}
           etiquetaAccesible="Listado de clientes"
@@ -93,11 +121,21 @@ export function ClientesView({ clientesIniciales }: { clientesIniciales: Cliente
         />
       </TableCard>
 
-      <NuevoClienteDrawer
-        abierto={formularioAbierto}
-        onCerrar={() => setFormularioAbierto(false)}
-        onCreado={agregarCliente}
-      />
+      {puedeGestionar && (
+        <>
+          <NuevoClienteDrawer
+            abierto={formularioAbierto}
+            onCerrar={() => setFormularioAbierto(false)}
+            onCreado={agregarCliente}
+          />
+          <EditarClienteDrawer
+            cliente={enEdicion}
+            abierto={edicionAbierta}
+            onCerrar={() => setEdicionAbierta(false)}
+            onActualizado={reemplazarCliente}
+          />
+        </>
+      )}
     </>
   );
 }
