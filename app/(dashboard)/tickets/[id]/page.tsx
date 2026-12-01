@@ -1,23 +1,21 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AvisoConsulta } from "@/components/ui/AvisoConsulta";
 import { TicketDetalleView } from "@/features/tickets/components/detalle/TicketDetalleView";
-import { obtenerIdsTickets, obtenerTicket } from "@/features/tickets/services/tickets.service";
-import { obtenerFolioTicket } from "@/features/tickets/utils";
+import { obtenerTicket } from "@/features/tickets/services/tickets.service";
 
-export async function generateStaticParams() {
-  const ids = await obtenerIdsTickets();
-  return ids.map((id) => ({ id }));
-}
-
-export async function generateMetadata({ params }: PageProps<"/tickets/[id]">): Promise<Metadata> {
-  const { id } = await params;
-  const ticket = await obtenerTicket(id);
-  return { title: ticket ? `Ticket ${obtenerFolioTicket(ticket)}` : "Ticket no encontrado" };
-}
+export const metadata: Metadata = {
+  title: "Detalle de ticket",
+};
 
 export default async function TicketPage({ params }: PageProps<"/tickets/[id]">) {
   const { id } = await params;
-  const ticket = await obtenerTicket(id);
-  if (!ticket) notFound();
-  return <TicketDetalleView ticket={ticket} />;
+  const resultado = await obtenerTicket(id);
+
+  if (resultado.estado === "ok") return <TicketDetalleView ticket={resultado.datos} />;
+  if (resultado.codigo === "NOT_FOUND" || resultado.codigo === "VALIDATION_ERROR") notFound();
+
+  return (
+    <AvisoConsulta recurso="tickets" mensajeError={resultado.estado === "error" ? resultado.mensaje : undefined} />
+  );
 }

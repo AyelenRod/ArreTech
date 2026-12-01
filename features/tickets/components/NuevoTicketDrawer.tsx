@@ -1,48 +1,45 @@
 "use client";
 
-import { Input, Radio, RadioGroup, Select, SelectItem, Textarea } from "@heroui/react";
+import { Input, Textarea } from "@heroui/react";
+import type { OpcionSelect } from "@/components/ui/FilterBar";
 import { FormOverlay, type DatosFormulario } from "@/components/ui/FormOverlay";
 import { FormSelect } from "@/components/ui/FormSelect";
-import type { SesionUsuario } from "@/lib/auth/tipos";
-import type { CatalogosNuevoTicket } from "../services/catalogos.service";
-import { crearTicket } from "../services/tickets.service";
-import type { PrioridadTicket, TicketListado, TipoEquipo } from "../types";
-import {
-  LIMITES_NUEVO_TICKET,
-  TIPOS_EQUIPO,
-  etiquetasPrioridad,
-  validarNumeroSerie,
-  validarTextoObligatorio,
-} from "../utils";
-import { mensajeError } from "./mensajesFormulario";
+import { crearTicket } from "../services/tickets.actions";
+import type { Ticket } from "../types";
+import { LIMITES_NUEVO_TICKET, TIPOS_EQUIPO, validarNuevoTicket } from "../utils";
 
-export interface NuevoTicketDrawerProps {
+export interface OpcionesCliente {
+  opciones: OpcionSelect[];
+  error?: string;
+}
+
+interface NuevoTicketDrawerProps {
   abierto: boolean;
   onCerrar: () => void;
-  onCreado?: (ticket: TicketListado) => void;
-  catalogos: CatalogosNuevoTicket;
-  sesion: SesionUsuario;
+  onCreado: (ticket: Ticket) => void;
+  clientes: OpcionesCliente;
 }
 
 const opcionesTipoEquipo = TIPOS_EQUIPO.map((valor) => ({ valor, etiqueta: valor }));
 
-/** Reutilizable desde cualquier vista: solo necesita los catálogos y avisa al crear. */
-export function NuevoTicketDrawer({ abierto, onCerrar, onCreado, catalogos, sesion }: NuevoTicketDrawerProps) {
+function describirClientes({ opciones, error }: OpcionesCliente): string | undefined {
+  if (error) return `No se pudo cargar la lista de clientes: ${error}`;
+  return opciones.length === 0 ? "No hay clientes. Regístralo primero en la sección Clientes." : undefined;
+}
+
+export function NuevoTicketDrawer({ abierto, onCerrar, onCreado, clientes }: NuevoTicketDrawerProps) {
   const enviar = async (datos: DatosFormulario) => {
-    const ticket = await crearTicket({
-      idCliente: Number(datos.idCliente),
-      idUsuario: datos.idUsuario ? Number(datos.idUsuario) : null,
-      descripcionProblema: datos.falla,
+    const resultado = await crearTicket({
+      clienteUuid: datos.clienteUuid,
+      tipoEquipo: datos.tipoEquipo,
+      equipoModelo: datos.equipoModelo,
+      numeroSerie: datos.numeroSerie || null,
+      especificaciones: datos.especificaciones || null,
+      descripcionProblema: datos.descripcionProblema,
       fechaEntrega: datos.fechaEntrega ? new Date(datos.fechaEntrega).toISOString() : null,
-      prioridad: (datos.prioridad || "media") as PrioridadTicket,
-      equipo: {
-        tipo: (datos.tipoEquipo || "Laptop") as TipoEquipo,
-        modelo: datos.modelo,
-        numeroSerie: datos.numeroSerie || null,
-        especificaciones: datos.especificaciones || null,
-      },
-    }, sesion);
-    onCreado?.(ticket);
+    });
+    if (!resultado.ok) throw new Error(resultado.mensaje);
+    onCreado(resultado.datos);
   };
 
   return (
@@ -51,47 +48,36 @@ export function NuevoTicketDrawer({ abierto, onCerrar, onCreado, catalogos, sesi
       onCerrar={onCerrar}
       variante="drawer"
       titulo="Abrir nuevo ticket"
-      descripcion={`Se registrará en estado Recibido a nombre de ${sesion.nombre} ${sesion.apellido}.`}
+      descripcion="Se registrará en estado Recibido y quedará a tu nombre hasta que se asigne un técnico."
       textoEnviar="Abrir ticket"
+      validar={validarNuevoTicket}
       onEnviar={enviar}
     >
-      <CamposTicket catalogos={catalogos} />
-    </FormOverlay>
-  );
-}
-
-/** Vive dentro del drawer: su estado y sus errores se reinician cada vez que se cierra. */
-function CamposTicket({ catalogos }: { catalogos: CatalogosNuevoTicket }) {
-  return (
-    <>
-      <Select
-        name="idCliente"
-        label="Cliente"
-        labelPlacement="outside-top"
+      <FormSelect
+        name="clienteUuid"
+        etiqueta="Cliente"
         placeholder="Selecciona un cliente"
-        variant="bordered"
+        opciones={clientes.opciones}
+        descripcion={describirClientes(clientes)}
         isRequired
-        errorMessage={mensajeError("Selecciona el cliente.")}
-      >
-        {catalogos.clientes.map((cliente) => (
-          <SelectItem key={cliente.valor} textValue={cliente.etiqueta}>
-            {cliente.etiqueta}
-          </SelectItem>
-        ))}
-      </Select>
+      />
 
       <div className="grid gap-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
-        <FormSelect name="tipoEquipo" etiqueta="Tipo de equipo" opciones={opcionesTipoEquipo} valorInicial="Laptop" isRequired />
+        <FormSelect
+          name="tipoEquipo"
+          etiqueta="Tipo de equipo"
+          opciones={opcionesTipoEquipo}
+          valorInicial={TIPOS_EQUIPO[0]}
+          isRequired
+        />
         <Input
-          name="modelo"
+          name="equipoModelo"
           label="Equipo / modelo"
           labelPlacement="outside-top"
           placeholder="Ej. Dell Latitude 5420"
           variant="bordered"
-          isRequired
           maxLength={LIMITES_NUEVO_TICKET.modelo}
-          validate={(valor) => validarTextoObligatorio(valor, "el equipo o modelo")}
-          errorMessage={mensajeError("Escribe el equipo o modelo.")}
+          isRequired
         />
       </div>
 
@@ -103,7 +89,6 @@ function CamposTicket({ catalogos }: { catalogos: CatalogosNuevoTicket }) {
           placeholder="Ej. 12L-9912A-RX"
           variant="bordered"
           maxLength={LIMITES_NUEVO_TICKET.numeroSerie}
-          validate={validarNumeroSerie}
           description="Opcional."
         />
         <Input
@@ -118,48 +103,25 @@ function CamposTicket({ catalogos }: { catalogos: CatalogosNuevoTicket }) {
       </div>
 
       <Textarea
-        name="falla"
+        name="descripcionProblema"
         label="Falla reportada"
         labelPlacement="outside"
         placeholder="Describe lo que reporta el cliente (ej. no enciende tras conectar el cargador)."
         variant="bordered"
-        isRequired
         minRows={3}
         maxLength={LIMITES_NUEVO_TICKET.falla}
-        validate={(valor) => validarTextoObligatorio(valor, "la falla reportada")}
-        errorMessage={mensajeError("Describe la falla reportada.")}
+        isRequired
       />
-
-      <FormSelect
-        name="idUsuario"
-        etiqueta="Técnico asignado"
-        placeholder="Asignar después"
-        opciones={catalogos.tecnicos}
-        descripcion="Opcional. Si lo dejas vacío, el ticket queda a tu nombre hasta reasignarlo."
-      />
-
-      <RadioGroup
-        name="prioridad"
-        label="Prioridad"
-        orientation="horizontal"
-        defaultValue="media"
-        classNames={{ label: "text-sm text-foreground" }}
-      >
-        {(Object.keys(etiquetasPrioridad) as PrioridadTicket[]).map((valor) => (
-          <Radio key={valor} value={valor}>
-            {etiquetasPrioridad[valor]}
-          </Radio>
-        ))}
-      </RadioGroup>
 
       <Input
         name="fechaEntrega"
         type="datetime-local"
         label="Fecha compromiso de entrega"
         labelPlacement="outside-top"
+        placeholder=" "
         variant="bordered"
         description="Opcional. Se acuerda con el cliente al recibir el equipo."
       />
-    </>
+    </FormOverlay>
   );
 }

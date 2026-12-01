@@ -1,49 +1,50 @@
 "use client";
 
+import { Switch } from "@heroui/react";
 import { FilterBar, FilterSelect, type OpcionSelect } from "@/components/ui/FilterBar";
-import type { FiltrosTickets as Filtros, PrioridadTicket, TipoEquipo } from "../types";
-import { TIPOS_EQUIPO, etiquetasPrioridad } from "../utils";
+import type { FiltrosTickets as Filtros } from "../types";
 
 interface FiltrosTicketsProps {
   filtros: Filtros;
-  tecnicos: OpcionSelect[];
+  responsables: OpcionSelect[];
+  tiposEquipo: OpcionSelect[];
+  mostrarSoloMios: boolean;
   onChange: (cambios: Partial<Filtros>) => void;
   onLimpiar: () => void;
 }
 
-const opcionesPrioridad = (Object.keys(etiquetasPrioridad) as PrioridadTicket[]).map((valor) => ({
-  valor,
-  etiqueta: etiquetasPrioridad[valor],
-}));
-
-const opcionesEquipo = TIPOS_EQUIPO.map((valor) => ({ valor, etiqueta: valor }));
-
-export function FiltrosTickets({ filtros, tecnicos, onChange, onLimpiar }: FiltrosTicketsProps) {
+export function FiltrosTickets({
+  filtros,
+  responsables,
+  tiposEquipo,
+  mostrarSoloMios,
+  onChange,
+  onLimpiar,
+}: FiltrosTicketsProps) {
   return (
     <FilterBar
       busqueda={filtros.busqueda}
       onBusquedaChange={(busqueda) => onChange({ busqueda })}
-      placeholder="Buscar por folio (TCK-…), cliente, equipo o número de serie"
+      placeholder="Buscar por referencia, cliente, equipo o número de serie"
       onLimpiar={onLimpiar}
     >
       <FilterSelect
-        etiqueta="Técnico"
-        opciones={tecnicos}
-        valor={filtros.tecnico}
-        onChange={(tecnico) => onChange({ tecnico })}
-      />
-      <FilterSelect
-        etiqueta="Prioridad"
-        opciones={opcionesPrioridad}
-        valor={filtros.prioridad}
-        onChange={(valor) => onChange({ prioridad: valor as PrioridadTicket | "" })}
+        etiqueta="Responsable"
+        opciones={responsables}
+        valor={filtros.responsable}
+        onChange={(responsable) => onChange({ responsable })}
       />
       <FilterSelect
         etiqueta="Equipo"
-        opciones={opcionesEquipo}
+        opciones={tiposEquipo}
         valor={filtros.tipoEquipo}
-        onChange={(valor) => onChange({ tipoEquipo: valor as TipoEquipo | "" })}
+        onChange={(tipoEquipo) => onChange({ tipoEquipo })}
       />
+      {mostrarSoloMios && (
+        <Switch size="sm" isSelected={filtros.soloMios} onValueChange={(soloMios) => onChange({ soloMios })}>
+          <span className="text-sm">Solo mis tickets</span>
+        </Switch>
+      )}
     </FilterBar>
   );
 }

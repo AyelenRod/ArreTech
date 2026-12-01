@@ -1,73 +1,55 @@
-import { CircleCheckBig, FileText, Printer } from "lucide-react";
-import { ActionButton } from "@/components/ui/ActionButton";
+import { CalendarClock, Laptop } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { formatearFecha } from "@/lib/format";
-import type { TicketDetalle } from "../../types";
-import {
-  calcularImportes,
-  etiquetasEstado,
-  etiquetasPrioridad,
-  obtenerFolioTicket,
-  tonosEstado,
-  tonosPrioridad,
-} from "../../utils";
-import { FichaEquipo } from "./FichaEquipo";
-import { MetricasTicket } from "./MetricasTicket";
-import { PanelLateral } from "./PanelLateral";
-import { RefaccionesTicket } from "./RefaccionesTicket";
+import { formatearFechaHora } from "@/lib/format";
+import type { Ticket } from "../../types";
+import { estadosTicket, obtenerReferencia } from "../../utils";
+import { PiezasTicket } from "./PiezasTicket";
+import { Dato, Tarjeta } from "./Tarjeta";
 
-export function TicketDetalleView({ ticket }: { ticket: TicketDetalle }) {
-  const folio = obtenerFolioTicket(ticket);
-  const importes = calcularImportes(ticket.lineas);
-  const rolRecepcion = ticket.recepcion.rol ? ` (${ticket.recepcion.rol})` : "";
+export function TicketDetalleView({ ticket }: { ticket: Ticket }) {
+  const titulo = `Ticket Ref. ${obtenerReferencia(ticket)}`;
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <PageHeader
-          titulo={folio}
-          descripcion={`Ingresado por ${ticket.recepcion.nombre}${rolRecepcion} el ${formatearFecha(ticket.createdAt)} · ${ticket.cliente.nombre}`}
-          migas={[
-            { etiqueta: "Operación" },
-            { etiqueta: "Tickets de servicio", href: "/tickets" },
-            { etiqueta: folio },
-          ]}
-          acciones={
-            <>
-              {/* TODO: generar el comprobante PDF cuando exista el endpoint. */}
-              <ActionButton variante="secundario" icono={<FileText />}>
-                Comprobante PDF
-              </ActionButton>
-              {/* TODO: imprimir la hoja de taller cuando exista la plantilla en backend. */}
-              <ActionButton variante="secundario" icono={<Printer />}>
-                Hoja de Taller
-              </ActionButton>
-              {ticket.estado === "terminado" && (
-                /* TODO: cambiar estado_ticket a "entregado" cuando exista el endpoint. */
-                <ActionButton icono={<CircleCheckBig />}>Marcar como Entregado</ActionButton>
-              )}
-            </>
-          }
-        />
-        <div className="flex flex-wrap gap-2">
-          <StatusBadge
-            etiqueta={`Prioridad ${etiquetasPrioridad[ticket.pendiente.prioridad].toLowerCase()}`}
-            tono={tonosPrioridad[ticket.pendiente.prioridad]}
-            conPunto={false}
+      <div className="flex flex-col items-start gap-3">
+        <div className="w-full">
+          <PageHeader
+            migas={[
+              { etiqueta: "Operación" },
+              { etiqueta: "Tickets de servicio", href: "/tickets" },
+              { etiqueta: `Ref. ${obtenerReferencia(ticket)}` },
+            ]}
+            titulo={titulo}
+            descripcion={`Equipo de ${ticket.clienteNombre}`}
           />
-          <StatusBadge etiqueta={etiquetasEstado[ticket.estado]} tono={tonosEstado[ticket.estado]} />
         </div>
+        <StatusBadge {...estadosTicket[ticket.estado]} />
       </div>
 
-      <MetricasTicket ticket={ticket} importes={importes} />
-
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
-          <FichaEquipo ticket={ticket} />
-          <RefaccionesTicket ticket={ticket} importes={importes} />
+          <Tarjeta titulo="Equipo y falla" icono={<Laptop />}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Dato etiqueta="Tipo de equipo">{ticket.tipoEquipo}</Dato>
+              <Dato etiqueta="Equipo / modelo">{ticket.equipoModelo}</Dato>
+              <Dato etiqueta="Número de serie">{ticket.numeroSerie ?? "Sin número de serie"}</Dato>
+              <Dato etiqueta="Especificaciones">{ticket.especificaciones ?? "Sin especificaciones"}</Dato>
+            </div>
+            <Dato etiqueta="Falla reportada">{ticket.descripcionProblema}</Dato>
+            <Dato etiqueta="Evidencias">{ticket.evidencias ?? "Sin notas de evidencia"}</Dato>
+          </Tarjeta>
+          <PiezasTicket ticket={ticket} />
         </div>
-        <PanelLateral ticket={ticket} />
+
+        <Tarjeta titulo="Seguimiento" icono={<CalendarClock />}>
+          <Dato etiqueta="Cliente">{ticket.clienteNombre}</Dato>
+          <Dato etiqueta="Responsable">{ticket.usuarioNombre}</Dato>
+          <Dato etiqueta="Fecha de ingreso">{formatearFechaHora(ticket.fechaCreacion)}</Dato>
+          <Dato etiqueta="Fecha compromiso">
+            {ticket.fechaEntrega ? formatearFechaHora(ticket.fechaEntrega) : "Sin fecha acordada"}
+          </Dato>
+        </Tarjeta>
       </div>
     </>
   );
