@@ -21,7 +21,7 @@ export function AppShell({ sesion, estadoSistema, notificaciones, children }: Ap
   return (
     <div className="flex min-h-dvh w-full bg-default-50">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-default-200 lg:block">
-        <Sidebar estadoSistema={estadoSistema} />
+        <Sidebar rol={sesion.rol} estadoSistema={estadoSistema} />
       </aside>
 
       <Drawer
@@ -33,7 +33,7 @@ export function AppShell({ sesion, estadoSistema, notificaciones, children }: Ap
         classNames={{ base: "max-w-64 rounded-none" }}
       >
         <DrawerContent>
-          <Sidebar estadoSistema={estadoSistema} onNavegar={cerrarMenu} />
+          <Sidebar rol={sesion.rol} estadoSistema={estadoSistema} onNavegar={cerrarMenu} />
         </DrawerContent>
       </Drawer>
 

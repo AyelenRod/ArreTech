@@ -1,14 +1,20 @@
 import { PageHeader } from "@/components/ui/PageHeader";
+import { cn } from "@/lib/cn";
 import { obtenerIndicadores, obtenerOrdenesActivas, obtenerReabastecimiento } from "../services/panelService";
 import { AccionesPanel } from "./AccionesPanel";
 import { AlertasReabastecimiento } from "./AlertasReabastecimiento";
 import { OrdenesActivas } from "./OrdenesActivas";
 import { ResumenInventario } from "./ResumenInventario";
 
-export async function PanelView() {
+interface PanelViewProps {
+  puedeVerTickets: boolean;
+  puedeCrearTickets: boolean;
+}
+
+export async function PanelView({ puedeVerTickets, puedeCrearTickets }: PanelViewProps) {
   const [indicadores, ordenes, reabastecimiento] = await Promise.all([
     obtenerIndicadores(),
-    obtenerOrdenesActivas(),
+    puedeVerTickets ? obtenerOrdenesActivas() : null,
     obtenerReabastecimiento(),
   ]);
 
@@ -18,11 +24,11 @@ export async function PanelView() {
         migas={[{ etiqueta: "Centro de operaciones" }, { etiqueta: "Taller y Logística" }]}
         titulo="Panel de Control Operativo"
         descripcion="Métricas en tiempo real de inventarios, servicios y estado de operaciones"
-        acciones={<AccionesPanel />}
+        acciones={<AccionesPanel puedeCrearTickets={puedeCrearTickets} />}
       />
       <ResumenInventario indicadores={indicadores} />
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-        <OrdenesActivas ordenes={ordenes} />
+      <div className={cn("grid grid-cols-1 items-start gap-4", ordenes && "xl:grid-cols-[minmax(0,1fr)_19rem]")}>
+        {ordenes && <OrdenesActivas ordenes={ordenes} />}
         <AlertasReabastecimiento reabastecimiento={reabastecimiento} />
       </div>
     </>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { ActionButton } from "@/components/ui/ActionButton";
 
-export function AccionesPanel() {
+export function AccionesPanel({ puedeCrearTickets }: { puedeCrearTickets: boolean }) {
   const router = useRouter();
   const [actualizando, iniciarActualizacion] = useTransition();
 
@@ -19,7 +19,7 @@ export function AccionesPanel() {
       >
         Actualizar datos
       </ActionButton>
-      <ActionButton icono={<Plus />}>Nueva Orden de Servicio</ActionButton>
+      {puedeCrearTickets && <ActionButton icono={<Plus />}>Nueva Orden de Servicio</ActionButton>}
     </>
   );
 }

@@ -4,16 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { Cpu } from "lucide-react";
-import { esRutaActiva, navegacion, rutaInicial } from "@/config/navigation";
+import { esRutaActiva, obtenerNavegacion, rutaInicial } from "@/config/navigation";
+import type { RolSistema } from "@/lib/auth/tipos";
 import { cn } from "@/lib/cn";
 import type { EstadoSistema } from "@/lib/mock-sistema";
 
 interface SidebarProps {
+  rol: RolSistema;
   estadoSistema: EstadoSistema;
   onNavegar?: () => void;
 }
 
-export function Sidebar({ estadoSistema, onNavegar }: SidebarProps) {
+export function Sidebar({ rol, estadoSistema, onNavegar }: SidebarProps) {
   return (
     <div className="flex h-full flex-col bg-white">
       <Link
@@ -33,8 +35,8 @@ export function Sidebar({ estadoSistema, onNavegar }: SidebarProps) {
       </Link>
 
       <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 pb-4">
-        <Suspense fallback={<ListaNavegacion pathname="" onNavegar={onNavegar} />}>
-          <ListaNavegacionActiva onNavegar={onNavegar} />
+        <Suspense fallback={<ListaNavegacion rol={rol} pathname="" onNavegar={onNavegar} />}>
+          <ListaNavegacionActiva rol={rol} onNavegar={onNavegar} />
         </Suspense>
       </nav>
 
@@ -61,15 +63,17 @@ export function Sidebar({ estadoSistema, onNavegar }: SidebarProps) {
   );
 }
 
-function ListaNavegacionActiva({ onNavegar }: { onNavegar?: () => void }) {
+type ListaNavegacionProps = Pick<SidebarProps, "rol" | "onNavegar">;
+
+function ListaNavegacionActiva(props: ListaNavegacionProps) {
   const pathname = usePathname();
-  return <ListaNavegacion pathname={pathname} onNavegar={onNavegar} />;
+  return <ListaNavegacion {...props} pathname={pathname} />;
 }
 
-function ListaNavegacion({ pathname, onNavegar }: { pathname: string; onNavegar?: () => void }) {
+function ListaNavegacion({ rol, pathname, onNavegar }: ListaNavegacionProps & { pathname: string }) {
   return (
     <div className="flex flex-col gap-5">
-      {navegacion.map((seccion) => (
+      {obtenerNavegacion(rol).map((seccion) => (
         <div key={seccion.titulo}>
           <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-default-500">
             {seccion.titulo}
