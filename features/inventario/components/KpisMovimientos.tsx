@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, ClipboardList, RefreshCcw } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ClipboardList, Package } from "lucide-react";
 import { StatCard, StatGrid } from "@/components/ui/StatCard";
 import { formatearNumero } from "@/lib/format";
 import type { KpisMovimientos as Kpis } from "../types";
@@ -23,11 +23,10 @@ export function KpisMovimientos({ kpis }: { kpis: Kpis }) {
         detalle={`${formatearUnidades(kpis.unidadesSalida)} retiradas`}
       />
       <StatCard
-        titulo="Ajustes y devoluciones"
-        valor={formatearNumero(kpis.ajustesYDevoluciones)}
-        icono={<RefreshCcw />}
-        tono="advertencia"
-        detalle="Por motivo, entradas o salidas"
+        titulo="Productos con movimientos"
+        valor={formatearNumero(kpis.productos)}
+        icono={<Package />}
+        tono="primario"
       />
     </StatGrid>
   );

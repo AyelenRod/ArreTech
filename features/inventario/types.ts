@@ -1,10 +1,5 @@
-import type { RolSistema } from "@/lib/auth/tipos";
-
 /** Enum `tipo_movimiento_enum` de la BD. */
 export type TipoMovimiento = "entrada" | "salida";
-
-/** Propuesto: columna `motivo` en `movimientos_inventario`, pendiente de backend. */
-export type MotivoMovimiento = "compra" | "venta" | "ticket" | "ajuste" | "devolucion";
 
 /** Valores que guarda `productos.categoria` (varchar); son los grupos de los tabs. */
 export type CategoriaProducto = "Refacciones" | "Equipos" | "Consumibles" | "Accesorios";
@@ -24,55 +19,21 @@ export interface Producto {
 
 export type NuevoProducto = Omit<Producto, "uuid">;
 
-export interface ProductoMovimiento {
-  id: number;
-  uuid: string;
-  sku: string;
-  nombre: string;
-  marca: string;
-  descripcion: string | null;
-  categoria: CategoriaProducto;
-  subcategoria: string;
-  precio: number;
-  stockActual: number;
-  stockMinimo: number;
-  createdAt: string;
-  deletedAt: string | null;
-}
-
-/** Fila de `movimientos_inventario`. `motivo` es columna propuesta. */
 export interface Movimiento {
-  id: number;
   uuid: string;
-  idProducto: number;
-  idUsuario: number;
+  fechaCreacion: string;
+  productoUuid: string;
+  productoNombre: string;
+  usuarioUuid: string;
+  usuarioNombre: string;
   tipo: TipoMovimiento;
-  motivo: MotivoMovimiento;
   cantidad: number;
   referencia: string | null;
-  createdAt: string;
-  deletedAt: string | null;
-}
-
-export interface UsuarioInventario {
-  id: number;
-  uuid: string;
-  nombre: string;
-  apellido: string;
-  rol: RolSistema;
-}
-
-export interface MovimientoListado extends Movimiento {
-  producto: Pick<ProductoMovimiento, "sku" | "nombre" | "marca" | "descripcion">;
-  responsable: { id: number; nombre: string; nombreCorto: string; rol: RolSistema | null };
-  /** Stock del producto justo después del movimiento; se deriva del historial. */
-  stockResultante: number;
 }
 
 export interface NuevoMovimiento {
-  idProducto: number;
+  productoUuid: string;
   tipo: TipoMovimiento;
-  motivo: MotivoMovimiento;
   cantidad: number;
   referencia: string | null;
 }
@@ -90,12 +51,12 @@ export interface KpisCatalogo {
   agotados: number;
 }
 
-export type TabMovimientos = "todos" | "entradas" | "salidas" | "ajustes" | "devoluciones";
+export type TabMovimientos = "todos" | "entradas" | "salidas";
 
 export interface FiltrosMovimientos {
   busqueda: string;
-  motivo: MotivoMovimiento | "";
-  responsable: string;
+  producto: string;
+  usuario: string;
 }
 
 export interface KpisMovimientos {
@@ -104,5 +65,5 @@ export interface KpisMovimientos {
   unidadesEntrada: number;
   salidas: number;
   unidadesSalida: number;
-  ajustesYDevoluciones: number;
+  productos: number;
 }
