@@ -26,11 +26,7 @@ interface FormOverlayProps {
   titulo: string;
   descripcion?: string;
   variante?: "modal" | "drawer";
-  textoEnviar?: string;
-  /** Reglas que la validación nativa no cubre (p. ej. CHECK de la BD). Devuelve errores por `name`. */
-  validar?: (datos: DatosFormulario) => ErroresFormulario;
-  /** Si lanza un Error, su mensaje se muestra dentro del formulario. */
-  onEnviar: (datos: DatosFormulario) => void | Promise<void>;
+  textoEnviar?: string;  validar?: (datos: DatosFormulario) => ErroresFormulario;  onEnviar: (datos: DatosFormulario) => void | Promise<void>;
   children: React.ReactNode;
 }
 
