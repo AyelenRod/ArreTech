@@ -1,40 +1,35 @@
 "use client";
 
 import { FilterBar, FilterSelect, type OpcionSelect } from "@/components/ui/FilterBar";
-import type { FiltrosMovimientos as Filtros, MotivoMovimiento } from "../types";
-import { etiquetasMotivo } from "../utils";
+import type { FiltrosMovimientos as Filtros } from "../types";
 
 interface FiltrosMovimientosProps {
   filtros: Filtros;
-  responsables: OpcionSelect[];
+  productos: OpcionSelect[];
+  usuarios: OpcionSelect[];
   onChange: (cambios: Partial<Filtros>) => void;
   onLimpiar: () => void;
 }
 
-const opcionesMotivo = (Object.keys(etiquetasMotivo) as MotivoMovimiento[]).map((valor) => ({
-  valor,
-  etiqueta: etiquetasMotivo[valor],
-}));
-
-export function FiltrosMovimientos({ filtros, responsables, onChange, onLimpiar }: FiltrosMovimientosProps) {
+export function FiltrosMovimientos({ filtros, productos, usuarios, onChange, onLimpiar }: FiltrosMovimientosProps) {
   return (
     <FilterBar
       busqueda={filtros.busqueda}
       onBusquedaChange={(busqueda) => onChange({ busqueda })}
-      placeholder="Buscar por folio, SKU, producto, referencia o responsable"
+      placeholder="Buscar por producto, referencia o usuario"
       onLimpiar={onLimpiar}
     >
       <FilterSelect
-        etiqueta="Motivo"
-        opciones={opcionesMotivo}
-        valor={filtros.motivo}
-        onChange={(valor) => onChange({ motivo: valor as MotivoMovimiento | "" })}
+        etiqueta="Producto"
+        opciones={productos}
+        valor={filtros.producto}
+        onChange={(producto) => onChange({ producto })}
       />
       <FilterSelect
-        etiqueta="Responsable"
-        opciones={responsables}
-        valor={filtros.responsable}
-        onChange={(responsable) => onChange({ responsable })}
+        etiqueta="Registró"
+        opciones={usuarios}
+        valor={filtros.usuario}
+        onChange={(usuario) => onChange({ usuario })}
       />
     </FilterBar>
   );

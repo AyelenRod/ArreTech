@@ -6,11 +6,9 @@ import type {
   FiltrosMovimientos,
   KpisCatalogo,
   KpisMovimientos,
-  MotivoMovimiento,
-  MovimientoListado,
+  Movimiento,
   NivelStock,
   Producto,
-  ProductoMovimiento,
   TabMovimientos,
   TipoMovimiento,
 } from "./types";
@@ -40,20 +38,6 @@ export const etiquetasTipo: Record<TipoMovimiento, string> = {
   salida: "Salida",
 };
 
-export const etiquetasMotivo: Record<MotivoMovimiento, string> = {
-  compra: "Compra a proveedor",
-  venta: "Venta",
-  ticket: "Ticket de servicio",
-  ajuste: "Ajuste de inventario",
-  devolucion: "Devolución",
-};
-
-/** Propuesta de CHECK entre `tipo_movimiento` y `motivo`. */
-export const motivosPorTipo: Record<TipoMovimiento, MotivoMovimiento[]> = {
-  entrada: ["compra", "ajuste", "devolucion"],
-  salida: ["venta", "ticket", "ajuste", "devolucion"],
-};
-
 export const FILTROS_CATALOGO_INICIALES: FiltrosCatalogo = {
   busqueda: "",
   nivel: "",
@@ -61,8 +45,8 @@ export const FILTROS_CATALOGO_INICIALES: FiltrosCatalogo = {
 
 export const FILTROS_MOVIMIENTOS_INICIALES: FiltrosMovimientos = {
   busqueda: "",
-  motivo: "",
-  responsable: "",
+  producto: "",
+  usuario: "",
 };
 
 function normalizar(texto: string): string {
@@ -157,8 +141,8 @@ export const columnasCsvProductos: ColumnaCsv<Producto>[] = [
 
 /* ---------- Movimientos ---------- */
 
-export function obtenerFolioMovimiento(movimiento: { id: number; createdAt: string }): string {
-  return `MOV-${movimiento.createdAt.slice(0, 4)}-${String(movimiento.id).padStart(4, "0")}`;
+export function ordenarMovimientos(movimientos: Movimiento[]): Movimiento[] {
+  return [...movimientos].sort((a, b) => Date.parse(b.fechaCreacion) - Date.parse(a.fechaCreacion));
 }
 
 /** Cantidad con signo según el tipo: la BD guarda siempre `cantidad > 0`. */
@@ -170,57 +154,47 @@ export function stockTrasMovimiento(stockActual: number, tipo: TipoMovimiento, c
   return stockActual + cantidadConSigno({ tipo, cantidad });
 }
 
-function cumpleTabMovimientos(movimiento: MovimientoListado, tab: TabMovimientos): boolean {
-  switch (tab) {
-    case "entradas":
-      return movimiento.tipo === "entrada";
-    case "salidas":
-      return movimiento.tipo === "salida";
-    case "ajustes":
-      return movimiento.motivo === "ajuste";
-    case "devoluciones":
-      return movimiento.motivo === "devolucion";
-    default:
-      return true;
-  }
+const tipoPorTab: Record<TabMovimientos, TipoMovimiento | null> = {
+  todos: null,
+  entradas: "entrada",
+  salidas: "salida",
+};
+
+function cumpleTabMovimientos(movimiento: Movimiento, tab: TabMovimientos): boolean {
+  const tipo = tipoPorTab[tab];
+  return tipo === null || movimiento.tipo === tipo;
 }
 
-export function contarPorTabMovimientos(movimientos: MovimientoListado[]): Record<TabMovimientos, number> {
-  const tabs: TabMovimientos[] = ["todos", "entradas", "salidas", "ajustes", "devoluciones"];
+export function contarPorTabMovimientos(movimientos: Movimiento[]): Record<TabMovimientos, number> {
+  const tabs = Object.keys(tipoPorTab) as TabMovimientos[];
   return Object.fromEntries(
     tabs.map((tab) => [tab, movimientos.filter((movimiento) => cumpleTabMovimientos(movimiento, tab)).length]),
   ) as Record<TabMovimientos, number>;
 }
 
 export function filtrarMovimientos(
-  movimientos: MovimientoListado[],
+  movimientos: Movimiento[],
   tab: TabMovimientos,
   filtros: FiltrosMovimientos,
-): MovimientoListado[] {
+): Movimiento[] {
   const termino = normalizar(filtros.busqueda.trim());
   return movimientos.filter((movimiento) => {
     if (!cumpleTabMovimientos(movimiento, tab)) return false;
-    if (filtros.motivo && movimiento.motivo !== filtros.motivo) return false;
-    if (filtros.responsable && String(movimiento.responsable.id) !== filtros.responsable) return false;
+    if (filtros.producto && movimiento.productoUuid !== filtros.producto) return false;
+    if (filtros.usuario && movimiento.usuarioUuid !== filtros.usuario) return false;
     if (!termino) return true;
-    return coincide(termino, [
-      obtenerFolioMovimiento(movimiento),
-      movimiento.producto.sku,
-      movimiento.producto.nombre,
-      movimiento.responsable.nombre,
-      movimiento.referencia,
-    ]);
+    return coincide(termino, [movimiento.productoNombre, movimiento.referencia, movimiento.usuarioNombre]);
   });
 }
 
-export function calcularKpisMovimientos(movimientos: MovimientoListado[]): KpisMovimientos {
+export function calcularKpisMovimientos(movimientos: Movimiento[]): KpisMovimientos {
   const kpis: KpisMovimientos = {
     total: movimientos.length,
     entradas: 0,
     unidadesEntrada: 0,
     salidas: 0,
     unidadesSalida: 0,
-    ajustesYDevoluciones: 0,
+    productos: new Set(movimientos.map((movimiento) => movimiento.productoUuid)).size,
   };
   for (const movimiento of movimientos) {
     if (movimiento.tipo === "entrada") {
@@ -230,33 +204,39 @@ export function calcularKpisMovimientos(movimientos: MovimientoListado[]): KpisM
       kpis.salidas += 1;
       kpis.unidadesSalida += movimiento.cantidad;
     }
-    if (movimiento.motivo === "ajuste" || movimiento.motivo === "devolucion") kpis.ajustesYDevoluciones += 1;
   }
   return kpis;
 }
 
-export function obtenerResponsables(movimientos: MovimientoListado[]): { valor: string; etiqueta: string }[] {
-  const porId = new Map<number, MovimientoListado["responsable"]>();
-  for (const movimiento of movimientos) porId.set(movimiento.responsable.id, movimiento.responsable);
-  return [...porId.values()]
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
-    .map((responsable) => ({ valor: String(responsable.id), etiqueta: responsable.rol ? `${responsable.nombre} (${responsable.rol})` : responsable.nombre }));
+function opcionesUnicas(pares: [valor: string, etiqueta: string][]): { valor: string; etiqueta: string }[] {
+  return [...new Map(pares).entries()]
+    .map(([valor, etiqueta]) => ({ valor, etiqueta }))
+    .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, "es-MX"));
 }
 
-/** Productos que hoy están en stock crítico y tienen al menos una salida registrada. */
-export function obtenerCriticosConSalidas(
-  productos: ProductoMovimiento[],
-  movimientos: MovimientoListado[],
-): ProductoMovimiento[] {
-  const conSalidas = new Set(movimientos.filter((m) => m.tipo === "salida").map((m) => m.idProducto));
-  return productos.filter((producto) => conSalidas.has(producto.id) && obtenerNivelStock(producto) === "critico");
+export function obtenerOpcionesProducto(movimientos: Movimiento[]) {
+  return opcionesUnicas(movimientos.map((m) => [m.productoUuid, m.productoNombre]));
+}
+
+export function obtenerOpcionesUsuario(movimientos: Movimiento[]) {
+  return opcionesUnicas(movimientos.map((m) => [m.usuarioUuid, m.usuarioNombre]));
+}
+
+/** Guía del backend §0.5: hay stock bajo cuando `stock_actual < stock_minimo`. */
+export function esStockBajo(producto: Pick<Producto, "stockActual" | "stockMinimo">): boolean {
+  return producto.stockActual < producto.stockMinimo;
+}
+
+export function obtenerStockBajoConSalidas(productos: Producto[], movimientos: Movimiento[]): Producto[] {
+  const conSalidas = new Set(movimientos.filter((m) => m.tipo === "salida").map((m) => m.productoUuid));
+  return productos.filter((producto) => conSalidas.has(producto.uuid) && esStockBajo(producto));
 }
 
 /** CHECK `chk_movimientos_cantidad_positiva` y `chk_productos_stock_actual_no_negativo`. */
 export function validarCantidad(
   valor: string,
   tipo: TipoMovimiento,
-  producto: Pick<ProductoMovimiento, "nombre" | "stockActual"> | undefined,
+  producto: Pick<Producto, "nombre" | "stockActual"> | undefined,
 ): string | undefined {
   const texto = valor.trim();
   if (!texto) return undefined;
@@ -268,21 +248,16 @@ export function validarCantidad(
   if (tipo === "salida" && producto && cantidad > producto.stockActual) {
     return producto.stockActual === 0
       ? `${producto.nombre} no tiene existencias; no se puede registrar una salida.`
-      : `Solo hay ${formatearUnidades(producto.stockActual)} de ${producto.nombre}; la salida dejaría el stock en ${producto.stockActual - cantidad}.`;
+      : `Solo hay ${formatearUnidades(producto.stockActual)} de ${producto.nombre}; no puedes sacar más.`;
   }
   return undefined;
 }
 
-export const columnasCsvMovimientos: ColumnaCsv<MovimientoListado>[] = [
-  { encabezado: "Folio", valor: (m) => obtenerFolioMovimiento(m) },
-  { encabezado: "Fecha", valor: (m) => m.createdAt },
-  { encabezado: "SKU", valor: (m) => m.producto.sku },
-  { encabezado: "Producto", valor: (m) => m.producto.nombre },
+export const columnasCsvMovimientos: ColumnaCsv<Movimiento>[] = [
+  { encabezado: "Fecha", valor: (m) => m.fechaCreacion },
+  { encabezado: "Producto", valor: (m) => m.productoNombre },
   { encabezado: "Tipo", valor: (m) => etiquetasTipo[m.tipo] },
-  { encabezado: "Motivo", valor: (m) => etiquetasMotivo[m.motivo] },
   { encabezado: "Cantidad", valor: (m) => cantidadConSigno(m) },
-  { encabezado: "Stock resultante", valor: (m) => m.stockResultante },
   { encabezado: "Referencia", valor: (m) => m.referencia },
-  { encabezado: "Responsable", valor: (m) => m.responsable.nombre },
-  { encabezado: "Rol", valor: (m) => m.responsable.rol },
+  { encabezado: "Registró", valor: (m) => m.usuarioNombre },
 ];

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Download, PackageX, Plus } from "lucide-react";
+import { ArrowRight, Download, Plus, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ActionBanner } from "@/components/ui/ActionBanner";
 import { ActionButton } from "@/components/ui/ActionButton";
@@ -10,8 +10,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { TablePagination, paginar } from "@/components/ui/TablePagination";
 import type { SesionUsuario } from "@/lib/auth/tipos";
 import { descargarCsv } from "@/lib/csv";
-import type { ResultadoMovimiento } from "../services/movimientos.service";
-import type { FiltrosMovimientos as Filtros, MovimientoListado, ProductoMovimiento, TabMovimientos } from "../types";
+import { recargarMovimientos } from "../services/movimientos.actions";
+import type { FiltrosMovimientos as Filtros, Movimiento, NuevoMovimiento, Producto, TabMovimientos } from "../types";
 import {
   FILTROS_MOVIMIENTOS_INICIALES,
   TAMANO_PAGINA,
@@ -19,8 +19,11 @@ import {
   columnasCsvMovimientos,
   contarPorTabMovimientos,
   filtrarMovimientos,
-  obtenerCriticosConSalidas,
-  obtenerResponsables,
+  obtenerOpcionesProducto,
+  obtenerOpcionesUsuario,
+  obtenerStockBajoConSalidas,
+  ordenarMovimientos,
+  stockTrasMovimiento,
 } from "../utils";
 import { columnasMovimientos } from "./columnasMovimientos";
 import { FiltrosMovimientos } from "./FiltrosMovimientos";
@@ -31,17 +34,15 @@ const etiquetasTab: Record<TabMovimientos, string> = {
   todos: "Todos",
   entradas: "Entradas",
   salidas: "Salidas",
-  ajustes: "Ajustes",
-  devoluciones: "Devoluciones",
 };
 
 interface MovimientosViewProps {
-  movimientosIniciales: MovimientoListado[];
-  productosIniciales: ProductoMovimiento[];
+  movimientosIniciales: Movimiento[];
+  productosIniciales: Producto[];
   sesion: SesionUsuario;
 }
 
-function describirCriticos(productos: ProductoMovimiento[]): string {
+function describirStockBajo(productos: Producto[]): string {
   const nombres = productos.slice(0, 3).map((producto) => producto.nombre);
   const restantes = productos.length - nombres.length;
   const lista = restantes > 0 ? `${nombres.join(", ")} y ${restantes} más` : nombres.join(", ");
@@ -58,13 +59,10 @@ export function MovimientosView({ movimientosIniciales, productosIniciales, sesi
 
   const kpis = useMemo(() => calcularKpisMovimientos(movimientos), [movimientos]);
   const conteos = useMemo(() => contarPorTabMovimientos(movimientos), [movimientos]);
-  const responsables = useMemo(() => obtenerResponsables(movimientos), [movimientos]);
-  const criticos = useMemo(() => obtenerCriticosConSalidas(productos, movimientos), [productos, movimientos]);
+  const opcionesProducto = useMemo(() => obtenerOpcionesProducto(movimientos), [movimientos]);
+  const opcionesUsuario = useMemo(() => obtenerOpcionesUsuario(movimientos), [movimientos]);
+  const stockBajo = useMemo(() => obtenerStockBajoConSalidas(productos, movimientos), [productos, movimientos]);
   const filtrados = useMemo(() => filtrarMovimientos(movimientos, tab, filtros), [movimientos, tab, filtros]);
-  const productosOrdenados = useMemo(
-    () => [...productos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
-    [productos],
-  );
 
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANO_PAGINA));
   const paginaVisible = Math.min(pagina, totalPaginas);
@@ -93,17 +91,28 @@ export function MovimientosView({ movimientosIniciales, productosIniciales, sesi
     descargarCsv("movimientos-inventario", columnasCsvMovimientos, filtrados);
   };
 
-  const agregarMovimiento = ({ movimiento, producto }: ResultadoMovimiento) => {
-    setMovimientos((actuales) => [movimiento, ...actuales]);
-    setProductos((actuales) => actuales.map((p) => (p.id === producto.id ? producto : p)));
+  const agregarMovimiento = async (movimiento: Movimiento | null, { productoUuid, tipo, cantidad }: NuevoMovimiento) => {
+    setProductos((actuales) =>
+      actuales.map((producto) =>
+        producto.uuid === productoUuid
+          ? { ...producto, stockActual: stockTrasMovimiento(producto.stockActual, tipo, cantidad) }
+          : producto,
+      ),
+    );
     setPagina(1);
+    if (movimiento) {
+      setMovimientos((actuales) => ordenarMovimientos([movimiento, ...actuales]));
+      return;
+    }
+    const recarga = await recargarMovimientos().catch(() => null);
+    if (recarga?.estado === "ok") setMovimientos(recarga.datos);
   };
 
   return (
     <>
       <PageHeader
         titulo="Movimientos de Inventario"
-        descripcion="Entradas y salidas de inventario: compras, ventas, refacciones para tickets, ajustes y devoluciones."
+        descripcion="Entradas y salidas de inventario registradas por el equipo."
         migas={[{ etiqueta: "Operación" }, { etiqueta: "Movimientos de inventario" }]}
         acciones={
           <>
@@ -133,7 +142,8 @@ export function MovimientosView({ movimientosIniciales, productosIniciales, sesi
 
       <FiltrosMovimientos
         filtros={filtros}
-        responsables={responsables}
+        productos={opcionesProducto}
+        usuarios={opcionesUsuario}
         onChange={cambiarFiltros}
         onLimpiar={limpiarFiltros}
       />
@@ -158,12 +168,12 @@ export function MovimientosView({ movimientosIniciales, productosIniciales, sesi
         />
       </TableCard>
 
-      {criticos.length > 0 && (
+      {stockBajo.length > 0 && (
         <ActionBanner
-          tono="peligro"
-          icono={<PackageX />}
-          titulo={`${criticos.length} ${criticos.length === 1 ? "producto quedó" : "productos quedaron"} en stock crítico tras sus salidas`}
-          descripcion={describirCriticos(criticos)}
+          tono="advertencia"
+          icono={<TriangleAlert />}
+          titulo={`${stockBajo.length} ${stockBajo.length === 1 ? "producto con salidas está" : "productos con salidas están"} en stock bajo`}
+          descripcion={describirStockBajo(stockBajo)}
           acciones={
             <ActionButton variante="secundario" iconoFinal={<ArrowRight />} href="/catalogo">
               Ir al catálogo
@@ -176,7 +186,7 @@ export function MovimientosView({ movimientosIniciales, productosIniciales, sesi
         abierto={formularioAbierto}
         onCerrar={() => setFormularioAbierto(false)}
         onCreado={agregarMovimiento}
-        productos={productosOrdenados}
+        productos={productos}
         sesion={sesion}
       />
     </>
