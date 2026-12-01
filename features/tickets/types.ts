@@ -46,6 +46,19 @@ export type NuevoTicket = Pick<
   | "fechaEntrega"
 >;
 
+export type ActualizacionTicket = Partial<
+  Pick<
+    Ticket,
+    "estado" | "usuarioUuid" | "descripcionProblema" | "fechaEntrega" | "costoManoObra" | "evidencias"
+  >
+>;
+
+export interface Tecnico {
+  uuid: string;
+  nombre: string;
+  apellido: string;
+}
+
 export type TabTickets = "todos" | EstadoTicket;
 
 export interface FiltrosTickets {

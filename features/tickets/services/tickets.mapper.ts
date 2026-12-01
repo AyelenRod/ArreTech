@@ -1,4 +1,4 @@
-import type { EstadoTicket, NuevoTicket, PiezaTicket, Ticket } from "../types";
+import type { ActualizacionTicket, EstadoTicket, NuevoTicket, PiezaTicket, Ticket } from "../types";
 
 interface PiezaApi {
   uuid: string;
@@ -57,6 +57,17 @@ export function aTicket(ticket: TicketApi): Ticket {
     costoTotal: ticket.costo_total === null ? null : Number(ticket.costo_total),
     evidencias: ticket.evidencias,
     piezas: ticket.detalle.map(aPieza),
+  };
+}
+
+export function aSolicitudActualizacion(cambios: ActualizacionTicket) {
+  return {
+    estado: cambios.estado,
+    usuario_uuid: cambios.usuarioUuid,
+    descripcion_problema: cambios.descripcionProblema,
+    fecha_entrega: cambios.fechaEntrega,
+    costo_mano_obra: cambios.costoManoObra,
+    evidencias: cambios.evidencias,
   };
 }
 

@@ -3,7 +3,15 @@ import type { DatosFormulario, ErroresFormulario } from "@/components/ui/FormOve
 import type { Tono } from "@/components/ui/tonos";
 import type { ColumnaCsv } from "@/lib/csv";
 import { formatearFechaHora } from "@/lib/format";
-import type { EstadoTicket, FiltrosTickets, KpisTickets, PiezaTicket, TabTickets, Ticket } from "./types";
+import type {
+  ActualizacionTicket,
+  EstadoTicket,
+  FiltrosTickets,
+  KpisTickets,
+  PiezaTicket,
+  TabTickets,
+  Ticket,
+} from "./types";
 
 export const TAMANO_PAGINA = 10;
 
@@ -16,6 +24,81 @@ export const estadosTicket: Record<EstadoTicket, { etiqueta: string; tono: Tono 
   entregado: { etiqueta: "Entregado", tono: "neutro" },
   cancelado: { etiqueta: "Cancelado", tono: "peligro" },
 };
+
+export const transicionesEstado: Record<EstadoTicket, EstadoTicket[]> = {
+  recibido: ["en_diagnostico"],
+  en_diagnostico: ["en_reparacion", "esperando_pieza", "terminado"],
+  en_reparacion: ["terminado", "esperando_pieza"],
+  esperando_pieza: ["en_reparacion"],
+  terminado: ["entregado", "en_reparacion"],
+  entregado: [],
+  cancelado: [],
+};
+
+export const accionesEstado: Partial<Record<EstadoTicket, string>> = {
+  en_diagnostico: "Iniciar diagnóstico",
+  en_reparacion: "Pasar a reparación",
+  esperando_pieza: "Marcar en espera de pieza",
+  terminado: "Marcar como terminado",
+  entregado: "Marcar como entregado",
+};
+
+const PATRON_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PATRON_IMPORTE = /^\d+(?:\.\d{1,2})?$/;
+const PATRON_ENTERO = /^\d+$/;
+const MAXIMO_IMPORTE = 99_999_999.99;
+
+export function esUuid(valor: string): boolean {
+  return PATRON_UUID.test(valor);
+}
+
+export function aValorFechaLocal(iso: string | null): string {
+  if (!iso) return "";
+  const fecha = new Date(iso);
+  return new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function leerImporte(valor: string): number {
+  return Number(valor.replace(/,/g, ""));
+}
+
+export function validarImporte(valor: string): string | undefined {
+  const texto = valor.trim().replace(/,/g, "");
+  if (!texto) return undefined;
+  if (!PATRON_IMPORTE.test(texto)) return "Escribe un importe válido, sin signo y con hasta 2 decimales.";
+  if (Number(texto) > MAXIMO_IMPORTE) return "El importe es demasiado grande.";
+  return undefined;
+}
+
+export function validarCantidadPieza(valor: string, existencia: number | undefined): string | undefined {
+  const texto = valor.trim();
+  if (!texto) return undefined;
+  if (!PATRON_ENTERO.test(texto) || Number(texto) < 1) return "Escribe un número entero mayor que 0.";
+  if (existencia !== undefined && Number(texto) > existencia) return `Solo hay ${existencia} en existencia.`;
+  return undefined;
+}
+
+export function validarEdicionTicket({ descripcionProblema, costoManoObra }: DatosFormulario): ErroresFormulario {
+  return {
+    descripcionProblema: descripcionProblema ? undefined : "Describe la falla reportada.",
+    costoManoObra: validarImporte(costoManoObra),
+  };
+}
+
+export function obtenerCambios(ticket: Ticket, datos: DatosFormulario): ActualizacionTicket {
+  const cambios: ActualizacionTicket = {};
+  const costoManoObra = leerImporte(datos.costoManoObra || "0");
+
+  if (datos.descripcionProblema !== ticket.descripcionProblema) {
+    cambios.descripcionProblema = datos.descripcionProblema;
+  }
+  if (costoManoObra !== ticket.costoManoObra) cambios.costoManoObra = costoManoObra;
+  if (datos.evidencias !== (ticket.evidencias ?? "")) cambios.evidencias = datos.evidencias;
+  if (datos.fechaEntrega !== aValorFechaLocal(ticket.fechaEntrega)) {
+    cambios.fechaEntrega = datos.fechaEntrega ? new Date(datos.fechaEntrega).toISOString() : null;
+  }
+  return cambios;
+}
 
 export const TABS_TICKETS: TabTickets[] = ["todos", ...(Object.keys(estadosTicket) as EstadoTicket[])];
 

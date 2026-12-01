@@ -1,14 +1,31 @@
 import { CalendarClock, Laptop } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import type { Producto } from "@/features/inventario/types";
+import type { ResultadoConsulta } from "@/lib/api/resultados";
 import { formatearFechaHora } from "@/lib/format";
-import type { Ticket } from "../../types";
+import type { Tecnico, Ticket } from "../../types";
 import { estadosTicket, obtenerReferencia } from "../../utils";
+import { AccionesTicket } from "./AccionesTicket";
 import { PiezasTicket } from "./PiezasTicket";
 import { Dato, Tarjeta } from "./Tarjeta";
 
-export function TicketDetalleView({ ticket }: { ticket: Ticket }) {
-  const titulo = `Ticket Ref. ${obtenerReferencia(ticket)}`;
+interface TicketDetalleViewProps {
+  ticket: Ticket;
+  puedeEditar: boolean;
+  puedeGestionarPiezas: boolean;
+  tecnicos: ResultadoConsulta<Tecnico[]> | null;
+  productos: ResultadoConsulta<Producto[]> | null;
+}
+
+export function TicketDetalleView({
+  ticket,
+  puedeEditar,
+  puedeGestionarPiezas,
+  tecnicos,
+  productos,
+}: TicketDetalleViewProps) {
+  const referencia = `Ref. ${obtenerReferencia(ticket)}`;
 
   return (
     <>
@@ -18,14 +35,18 @@ export function TicketDetalleView({ ticket }: { ticket: Ticket }) {
             migas={[
               { etiqueta: "Operación" },
               { etiqueta: "Tickets de servicio", href: "/tickets" },
-              { etiqueta: `Ref. ${obtenerReferencia(ticket)}` },
+              { etiqueta: referencia },
             ]}
-            titulo={titulo}
+            titulo={`Ticket ${referencia}`}
             descripcion={`Equipo de ${ticket.clienteNombre}`}
           />
         </div>
         <StatusBadge {...estadosTicket[ticket.estado]} />
       </div>
+
+      {puedeEditar && tecnicos && (
+        <AccionesTicket ticket={ticket} tecnicos={tecnicos} puedeGestionarPiezas={puedeGestionarPiezas} />
+      )}
 
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -37,9 +58,9 @@ export function TicketDetalleView({ ticket }: { ticket: Ticket }) {
               <Dato etiqueta="Especificaciones">{ticket.especificaciones ?? "Sin especificaciones"}</Dato>
             </div>
             <Dato etiqueta="Falla reportada">{ticket.descripcionProblema}</Dato>
-            <Dato etiqueta="Evidencias">{ticket.evidencias ?? "Sin notas de evidencia"}</Dato>
+            <Dato etiqueta="Evidencias">{ticket.evidencias || "Sin notas de evidencia"}</Dato>
           </Tarjeta>
-          <PiezasTicket ticket={ticket} />
+          <PiezasTicket ticket={ticket} productos={productos} />
         </div>
 
         <Tarjeta titulo="Seguimiento" icono={<CalendarClock />}>
