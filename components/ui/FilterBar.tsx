@@ -54,7 +54,6 @@ interface FilterSelectProps {
   etiquetaTodos?: string;
 }
 
-/** Incluye la opción "Todos" con valor "" al inicio. */
 export function FilterSelect({ etiqueta, opciones, valor, onChange, etiquetaTodos = "Todos" }: FilterSelectProps) {
   const opcionesConTodos = [{ valor: "", etiqueta: etiquetaTodos }, ...opciones];
   return (

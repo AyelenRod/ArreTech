@@ -1,43 +1,23 @@
-import type { RolSistema } from "@/lib/auth/tipos";
-
-export type AccionAuditoria = "acceso" | "creacion" | "actualizacion" | "denegado";
-
-export type ModuloAuditoria = "sesiones" | "inventario" | "tickets" | "catalogo" | "permisos";
-
-export type SeveridadAuditoria = "critico" | "informativo";
-
-export interface ActorAuditoria {
-  nombre: string;
-  correo: string;
-  rol: RolSistema;
-}
-
-export interface EventoAuditoria {
-  folio: string;
-  tipo: string;
-  actor: ActorAuditoria;
-  accion: AccionAuditoria;
-  detalle: string;
-  modulo: ModuloAuditoria;
-  severidad: SeveridadAuditoria;
+export interface EventoBitacora {
+  uuid: string;
+  usuarioUuid: string | null;
+  usuarioNombre: string | null;
+  accion: string;
+  entidad: string;
+  entidadUuid: string;
+  detalle: string | null;
   fecha: string;
 }
 
-export type TabBitacora = "todos" | "sesiones" | "inventario" | "tickets" | "denegados";
-
-export type PeriodoAuditoria = "hoy" | "semana" | "mes";
-
 export interface FiltrosBitacora {
   busqueda: string;
-  accion: AccionAuditoria | "";
-  modulo: ModuloAuditoria | "";
-  periodo: PeriodoAuditoria | "";
-  soloCriticos: boolean;
+  usuario: string;
+  accion: string;
 }
 
 export interface KpisBitacora {
   total: number;
-  hoy: number;
-  iniciosSesionHoy: number;
-  criticosHoy: number;
+  usuariosDistintos: number;
+  entidadFrecuente: string | null;
+  eventosEntidadFrecuente: number;
 }

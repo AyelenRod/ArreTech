@@ -1,50 +1,49 @@
 "use client";
 
-import { Archive, ArrowRight, Download, Plus, RefreshCw } from "lucide-react";
+import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
-import { ActionBanner } from "@/components/ui/ActionBanner";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { DataTable, TableCard } from "@/components/ui/DataTable";
 import { FilterTabs, type OpcionFiltro } from "@/components/ui/FilterTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { paginar, TablePagination } from "@/components/ui/TablePagination";
 import { descargarCsv } from "@/lib/csv";
-import type { EventoAuditoria, FiltrosBitacora as Filtros, TabBitacora } from "../types";
+import type { EventoBitacora, FiltrosBitacora as Filtros } from "../types";
 import {
   calcularKpisBitacora,
   columnasCsvBitacora,
+  entidadesBitacora,
   FILTROS_INICIALES,
   filtrarEventos,
-  tabsBitacora,
+  filtrarPorEntidad,
+  obtenerOpcionesAccion,
+  obtenerOpcionesUsuario,
+  TAB_TODOS,
   TAMANO_PAGINA,
 } from "../utils";
 import { columnasBitacora } from "./columnasBitacora";
 import { FiltrosBitacora } from "./FiltrosBitacora";
 import { KpisBitacora } from "./KpisBitacora";
 
-interface BitacoraViewProps {
-  eventos: EventoAuditoria[];
-  fechaCorte: string;
-}
-
-export function BitacoraView({ eventos, fechaCorte }: BitacoraViewProps) {
-  const [tab, setTab] = useState<TabBitacora>("todos");
+export function BitacoraView({ eventos }: { eventos: EventoBitacora[] }) {
+  const [tab, setTab] = useState(TAB_TODOS);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES);
   const [pagina, setPagina] = useState(1);
 
-  const kpis = useMemo(() => calcularKpisBitacora(eventos, fechaCorte), [eventos, fechaCorte]);
-  const filtrados = useMemo(
-    () => filtrarEventos(eventos, tab, filtros, fechaCorte),
-    [eventos, tab, filtros, fechaCorte],
-  );
+  const kpis = useMemo(() => calcularKpisBitacora(eventos), [eventos]);
+  const opcionesUsuario = useMemo(() => obtenerOpcionesUsuario(eventos), [eventos]);
+  const opcionesAccion = useMemo(() => obtenerOpcionesAccion(eventos), [eventos]);
+  const filtrados = useMemo(() => filtrarEventos(eventos, tab, filtros), [eventos, tab, filtros]);
 
-  const opcionesTab: OpcionFiltro<TabBitacora>[] = (Object.keys(tabsBitacora) as TabBitacora[]).map((valor) => ({
-    valor,
-    etiqueta: tabsBitacora[valor].etiqueta,
-    conteo: eventos.filter(tabsBitacora[valor].incluye).length,
-  }));
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANO_PAGINA));
+  const paginaVisible = Math.min(pagina, totalPaginas);
 
-  const cambiarTab = (valor: TabBitacora) => {
+  const opcionesTab: OpcionFiltro<string>[] = [
+    { valor: TAB_TODOS, etiqueta: "Todos" },
+    ...Object.entries(entidadesBitacora).map(([valor, { plural }]) => ({ valor, etiqueta: plural })),
+  ].map((opcion) => ({ ...opcion, conteo: filtrarPorEntidad(eventos, opcion.valor).length }));
+
+  const cambiarTab = (valor: string) => {
     setTab(valor);
     setPagina(1);
   };
@@ -56,12 +55,7 @@ export function BitacoraView({ eventos, fechaCorte }: BitacoraViewProps) {
 
   const limpiarFiltros = () => {
     setFiltros(FILTROS_INICIALES);
-    cambiarTab("todos");
-  };
-
-  const verCriticosDeHoy = () => {
-    setFiltros({ ...FILTROS_INICIALES, periodo: "hoy", soloCriticos: true });
-    cambiarTab("todos");
+    cambiarTab(TAB_TODOS);
   };
 
   return (
@@ -69,32 +63,40 @@ export function BitacoraView({ eventos, fechaCorte }: BitacoraViewProps) {
       <PageHeader
         migas={[{ etiqueta: "Administración" }, { etiqueta: "Bitácora de auditoría" }]}
         titulo="Bitácora de Auditoría"
-        descripcion="Registro de acciones de usuarios sobre el inventario, tickets y catálogo."
+        descripcion="Registro de los cambios hechos en usuarios, productos, tickets, ventas y movimientos de inventario."
         acciones={
-          <>
-            <ActionButton
-              variante="secundario"
-              icono={<Download />}
-              onPress={() => descargarCsv("bitacora-auditoria", columnasCsvBitacora, filtrados)}
-              isDisabled={filtrados.length === 0}
-            >
-              Exportar listado
-            </ActionButton>
-            <ActionButton icono={<Plus />}>Nuevo Registro</ActionButton>
-          </>
+          <ActionButton
+            variante="secundario"
+            icono={<Download />}
+            onPress={() => descargarCsv("bitacora-auditoria", columnasCsvBitacora, filtrados)}
+            isDisabled={filtrados.length === 0}
+          >
+            Exportar listado
+          </ActionButton>
         }
       />
 
       <KpisBitacora kpis={kpis} />
 
-      <FilterTabs opciones={opcionesTab} valor={tab} onChange={cambiarTab} etiquetaAccesible="Filtrar eventos" />
+      <FilterTabs
+        opciones={opcionesTab}
+        valor={tab}
+        onChange={cambiarTab}
+        etiquetaAccesible="Filtrar eventos por entidad"
+      />
 
-      <FiltrosBitacora filtros={filtros} onChange={cambiarFiltros} onLimpiar={limpiarFiltros} />
+      <FiltrosBitacora
+        filtros={filtros}
+        opcionesUsuario={opcionesUsuario}
+        opcionesAccion={opcionesAccion}
+        onChange={cambiarFiltros}
+        onLimpiar={limpiarFiltros}
+      />
 
       <TableCard
         pie={
           <TablePagination
-            pagina={pagina}
+            pagina={paginaVisible}
             tamanoPagina={TAMANO_PAGINA}
             totalRegistros={filtrados.length}
             onChange={setPagina}
@@ -104,28 +106,14 @@ export function BitacoraView({ eventos, fechaCorte }: BitacoraViewProps) {
       >
         <DataTable
           columnas={columnasBitacora}
-          filas={paginar(filtrados, pagina, TAMANO_PAGINA)}
-          obtenerClave={(evento) => evento.folio}
+          filas={paginar(filtrados, paginaVisible, TAMANO_PAGINA)}
+          obtenerClave={(evento) => evento.uuid}
           etiquetaAccesible="Eventos de auditoría"
-          mensajeVacio="No hay eventos que coincidan con los filtros."
+          mensajeVacio={
+            eventos.length === 0 ? "Aún no hay eventos registrados." : "No hay eventos que coincidan con los filtros."
+          }
         />
       </TableCard>
-
-      <ActionBanner
-        icono={<Archive />}
-        titulo={`${kpis.criticosHoy} cambios críticos hoy`}
-        descripcion={`${kpis.criticosHoy} cambios críticos se registraron hoy en inventario y permisos. Revisa los eventos marcados para confirmar que fueron autorizados.`}
-        acciones={
-          <>
-            <ActionButton variante="secundario" icono={<RefreshCw />}>
-              Revisar críticos
-            </ActionButton>
-            <ActionButton iconoFinal={<ArrowRight />} onPress={verCriticosDeHoy}>
-              Ver eventos
-            </ActionButton>
-          </>
-        }
-      />
     </>
   );
 }

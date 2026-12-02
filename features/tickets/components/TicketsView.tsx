@@ -1,75 +1,70 @@
 "use client";
 
-import { ArrowRight, Archive, Download, Plus } from "lucide-react";
+import { ArrowRight, CircleCheckBig, Download, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ActionBanner } from "@/components/ui/ActionBanner";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { DataTable, TableCard } from "@/components/ui/DataTable";
 import { FilterTabs, type OpcionFiltro } from "@/components/ui/FilterTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { TablePagination, paginar } from "@/components/ui/TablePagination";
-import type { SesionUsuario } from "@/lib/auth/tipos";
+import { paginar, TablePagination } from "@/components/ui/TablePagination";
 import { descargarCsv } from "@/lib/csv";
-import type { CatalogosNuevoTicket } from "../services/catalogos.service";
-import type { DatosVerificacionPiezas, FiltrosTickets as Filtros, TabTickets, TicketListado } from "../types";
+import type { FiltrosTickets as Filtros, TabTickets, Ticket } from "../types";
 import {
-  FILTROS_INICIALES,
-  TAMANO_PAGINA,
-  calcularFaltantesPiezas,
   calcularKpisTickets,
   columnasCsvTickets,
-  contarPorTab,
-  contarTicketsConFaltantes,
-  etiquetasTab,
+  estadosTicket,
+  FILTROS_INICIALES,
+  filtrarPorTab,
   filtrarTickets,
-  obtenerOpcionesTecnico,
+  obtenerOpcionesResponsable,
+  obtenerOpcionesTipoEquipo,
+  ordenarTickets,
+  TABS_TICKETS,
+  TAMANO_PAGINA,
 } from "../utils";
 import { crearColumnasTickets } from "./columnasTickets";
 import { FiltrosTickets } from "./FiltrosTickets";
 import { KpisTickets } from "./KpisTickets";
-import { NuevoTicketDrawer } from "./NuevoTicketDrawer";
-import { VerificarPiezasModal } from "./VerificarPiezasModal";
+import { NuevoTicketDrawer, type OpcionesCliente } from "./NuevoTicketDrawer";
 
 interface TicketsViewProps {
-  ticketsIniciales: TicketListado[];
-  catalogos: CatalogosNuevoTicket;
-  verificacionPiezas: DatosVerificacionPiezas;
+  ticketsIniciales: Ticket[];
+  clientes: OpcionesCliente | null;
+  usuarioActual: string;
+  mostrarSoloMios: boolean;
   fechaCorte: string;
-  sesion: SesionUsuario;
 }
 
 export function TicketsView({
   ticketsIniciales,
-  catalogos,
-  verificacionPiezas,
+  clientes,
+  usuarioActual,
+  mostrarSoloMios,
   fechaCorte,
-  sesion,
 }: TicketsViewProps) {
   const [tickets, setTickets] = useState(ticketsIniciales);
   const [tab, setTab] = useState<TabTickets>("todos");
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES);
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
-  const [verificacionAbierta, setVerificacionAbierta] = useState(false);
 
-  const kpis = useMemo(() => calcularKpisTickets(tickets, fechaCorte), [tickets, fechaCorte]);
-  const conteos = useMemo(() => contarPorTab(tickets), [tickets]);
-  const tecnicos = useMemo(() => obtenerOpcionesTecnico(tickets), [tickets]);
-  const faltantes = useMemo(
-    () => calcularFaltantesPiezas(verificacionPiezas.requerimientos, verificacionPiezas.productos),
-    [verificacionPiezas],
-  );
-  const ticketsConFaltantes = contarTicketsConFaltantes(faltantes);
-  const filtrados = useMemo(() => filtrarTickets(tickets, tab, filtros), [tickets, tab, filtros]);
+  const kpis = useMemo(() => calcularKpisTickets(tickets), [tickets]);
+  const responsables = useMemo(() => obtenerOpcionesResponsable(tickets), [tickets]);
+  const tiposEquipo = useMemo(() => obtenerOpcionesTipoEquipo(tickets), [tickets]);
   const columnas = useMemo(() => crearColumnasTickets(fechaCorte), [fechaCorte]);
+  const filtrados = useMemo(
+    () => filtrarTickets(tickets, tab, filtros, usuarioActual),
+    [tickets, tab, filtros, usuarioActual],
+  );
 
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANO_PAGINA));
   const paginaVisible = Math.min(pagina, totalPaginas);
 
-  const opcionesTab: OpcionFiltro<TabTickets>[] = (Object.keys(etiquetasTab) as TabTickets[]).map((valor) => ({
+  const opcionesTab: OpcionFiltro<TabTickets>[] = TABS_TICKETS.map((valor) => ({
     valor,
-    etiqueta: etiquetasTab[valor],
-    conteo: conteos[valor],
+    etiqueta: valor === "todos" ? "Todos" : estadosTicket[valor].etiqueta,
+    conteo: filtrarPorTab(tickets, valor).length,
   }));
 
   const cambiarTab = (valor: TabTickets) => {
@@ -82,45 +77,58 @@ export function TicketsView({
     setPagina(1);
   };
 
-  const limpiarFiltros = () => {
+  const reiniciarFiltros = (tabDestino: TabTickets) => {
     setFiltros(FILTROS_INICIALES);
-    setTab("todos");
-    setPagina(1);
+    cambiarTab(tabDestino);
   };
 
-  const exportar = () => {
-    descargarCsv("tickets-servicio", columnasCsvTickets, filtrados);
-  };
-
-  const agregarTicket = (ticket: TicketListado) => {
-    setTickets((actuales) => [ticket, ...actuales]);
-    setTab("todos");
-    setPagina(1);
+  const agregarTicket = (ticket: Ticket) => {
+    setTickets((actuales) => ordenarTickets([ticket, ...actuales]));
+    reiniciarFiltros("todos");
   };
 
   return (
     <>
       <PageHeader
-        titulo="Tickets de Reparación y Mantenimiento"
-        descripcion="Seguimiento de equipos recibidos, en banco técnico y entregas programadas, con trazabilidad de refacciones."
         migas={[{ etiqueta: "Operación" }, { etiqueta: "Tickets de servicio" }]}
+        titulo="Tickets de Reparación y Mantenimiento"
+        descripcion="Seguimiento de equipos recibidos, en taller y pendientes de entrega."
         acciones={
           <>
-            <ActionButton variante="secundario" icono={<Download />} onPress={exportar} isDisabled={filtrados.length === 0}>
+            <ActionButton
+              variante="secundario"
+              icono={<Download />}
+              onPress={() => descargarCsv("tickets-servicio", columnasCsvTickets, filtrados)}
+              isDisabled={filtrados.length === 0}
+            >
               Exportar listado
             </ActionButton>
-            <ActionButton icono={<Plus />} onPress={() => setFormularioAbierto(true)}>
-              Abrir Nuevo Ticket
-            </ActionButton>
+            {clientes && (
+              <ActionButton icono={<Plus />} onPress={() => setFormularioAbierto(true)}>
+                Abrir Nuevo Ticket
+              </ActionButton>
+            )}
           </>
         }
       />
 
       <KpisTickets kpis={kpis} />
 
-      <FilterTabs opciones={opcionesTab} valor={tab} onChange={cambiarTab} etiquetaAccesible="Filtrar tickets por estado" />
+      <FilterTabs
+        opciones={opcionesTab}
+        valor={tab}
+        onChange={cambiarTab}
+        etiquetaAccesible="Filtrar tickets por estado"
+      />
 
-      <FiltrosTickets filtros={filtros} tecnicos={tecnicos} onChange={cambiarFiltros} onLimpiar={limpiarFiltros} />
+      <FiltrosTickets
+        filtros={filtros}
+        responsables={responsables}
+        tiposEquipo={tiposEquipo}
+        mostrarSoloMios={mostrarSoloMios}
+        onChange={cambiarFiltros}
+        onLimpiar={() => reiniciarFiltros("todos")}
+      />
 
       <TableCard
         pie={
@@ -138,47 +146,34 @@ export function TicketsView({
           filas={paginar(filtrados, paginaVisible, TAMANO_PAGINA)}
           obtenerClave={(ticket) => ticket.uuid}
           etiquetaAccesible="Tickets de servicio"
-          mensajeVacio="No hay tickets que coincidan con los filtros."
+          mensajeVacio={
+            tickets.length === 0 ? "Aún no hay tickets registrados." : "No hay tickets que coincidan con los filtros."
+          }
         />
       </TableCard>
 
-      <ActionBanner
-        icono={<Archive />}
-        tono={faltantes.length > 0 ? "advertencia" : "primario"}
-        titulo="Verificación de piezas en almacén"
-        descripcion={
-          faltantes.length > 0 ? (
-            <>
-              <span className="font-semibold text-default-700">
-                {faltantes.length} {faltantes.length === 1 ? "refacción" : "refacciones"} de {ticketsConFaltantes}{" "}
-                {ticketsConFaltantes === 1 ? "ticket abierto" : "tickets abiertos"}
-              </span>{" "}
-              sin surtir, con stock insuficiente o en nivel crítico. Revísalas antes de continuar el ensamble.
-            </>
-          ) : (
-            "Las refacciones pendientes de surtir tienen stock suficiente."
-          )
-        }
-        acciones={
-          <ActionButton iconoFinal={<ArrowRight />} onPress={() => setVerificacionAbierta(true)}>
-            Verificar piezas
-          </ActionButton>
-        }
-      />
+      {kpis.porEntregar > 0 && (
+        <ActionBanner
+          tono="exito"
+          icono={<CircleCheckBig />}
+          titulo={`${kpis.porEntregar} ${kpis.porEntregar === 1 ? "equipo listo" : "equipos listos"} para entregar`}
+          descripcion="Avisa al cliente y marca el ticket como entregado cuando recoja el equipo."
+          acciones={
+            <ActionButton iconoFinal={<ArrowRight />} onPress={() => reiniciarFiltros("terminado")}>
+              Ver terminados
+            </ActionButton>
+          }
+        />
+      )}
 
-      <VerificarPiezasModal
-        abierto={verificacionAbierta}
-        onCerrar={() => setVerificacionAbierta(false)}
-        faltantes={faltantes}
-      />
-
-      <NuevoTicketDrawer
-        abierto={formularioAbierto}
-        onCerrar={() => setFormularioAbierto(false)}
-        onCreado={agregarTicket}
-        catalogos={catalogos}
-        sesion={sesion}
-      />
+      {clientes && (
+        <NuevoTicketDrawer
+          abierto={formularioAbierto}
+          onCerrar={() => setFormularioAbierto(false)}
+          onCreado={agregarTicket}
+          clientes={clientes}
+        />
+      )}
     </>
   );
 }

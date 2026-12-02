@@ -1,10 +1,10 @@
-import { eventosMock, FECHA_CORTE_MOCK } from "../mocks";
-import type { EventoAuditoria } from "../types";
+import "server-only";
+import { consultarApi } from "@/lib/api/con-sesion";
+import type { ResultadoConsulta } from "@/lib/api/resultados";
+import type { EventoBitacora } from "../types";
+import { ordenarEventos } from "../utils";
+import { aEventoBitacora, type EventoBitacoraApi } from "./bitacora.mapper";
 
-export async function obtenerEventos(): Promise<EventoAuditoria[]> {
-  return eventosMock;
-}
-
-export async function obtenerFechaCorte(): Promise<string> {
-  return FECHA_CORTE_MOCK;
+export async function obtenerEventosBitacora(): Promise<ResultadoConsulta<EventoBitacora[]>> {
+  return consultarApi("/bitacora", (eventos: EventoBitacoraApi[]) => ordenarEventos(eventos.map(aEventoBitacora)));
 }
