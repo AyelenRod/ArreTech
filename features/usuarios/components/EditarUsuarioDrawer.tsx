@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@heroui/react";
+import { useState } from "react";
 import type { OpcionSelect } from "@/components/ui/FilterBar";
 import { FormOverlay, type DatosFormulario } from "@/components/ui/FormOverlay";
 import { FormSelect } from "@/components/ui/FormSelect";
@@ -28,6 +29,9 @@ export function EditarUsuarioDrawer({
   onCerrar,
   onActualizado,
 }: EditarUsuarioDrawerProps) {
+  /** Remonta los campos tras guardar para que muestren lo que devolvió el backend aunque el usuario no cambie. */
+  const [guardados, setGuardados] = useState(0);
+
   const enviar = async (datos: DatosFormulario) => {
     const cambios = calcularCambiosUsuario(usuario, rolUuidActual, datos);
     if (Object.keys(cambios).length === 0) return;
@@ -35,11 +39,13 @@ export function EditarUsuarioDrawer({
     const resultado = await actualizarUsuario(usuario.uuid, cambios);
     if (!resultado.ok) throw new Error(resultado.mensaje);
     onActualizado(resultado.datos);
+    setGuardados((n) => n + 1);
 
     const noVaciados = obtenerCamposNoVaciados(cambios, resultado.datos);
     if (noVaciados.length > 0) {
+      const aviso = `El servidor no permite dejar vacío: ${noVaciados.join(" y ")}. Se conservó el valor anterior.`;
       throw new Error(
-        `El servidor no permite dejar vacío: ${noVaciados.join(" y ")}. Se conservó el valor anterior; los demás cambios sí se guardaron.`,
+        Object.keys(cambios).length > noVaciados.length ? `${aviso} Los demás cambios sí se guardaron.` : aviso,
       );
     }
   };
@@ -68,7 +74,7 @@ export function EditarUsuarioDrawer({
           isRequired
         />
       )}
-      <CamposPersona usuario={usuario} />
+      <CamposPersona key={guardados} usuario={usuario} />
       <Input
         label="Correo"
         labelPlacement="outside-top"
