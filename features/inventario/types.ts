@@ -5,7 +5,7 @@ export type TipoMovimiento = "entrada" | "salida";
 export type CategoriaProducto = "Refacciones" | "Equipos" | "Consumibles" | "Accesorios";
 
 /** Derivado de `stock_actual` y `stock_minimo`; no es columna. */
-export type NivelStock = "optimo" | "bajo" | "critico";
+export type NivelStock = "agotado" | "bajo" | "suficiente";
 
 export interface Producto {
   uuid: string;
@@ -18,6 +18,9 @@ export interface Producto {
 }
 
 export type NuevoProducto = Omit<Producto, "uuid">;
+
+/** Campos que acepta `PATCH /productos/{uuid}`: `stock_actual` no se edita. */
+export type CambiosProducto = Partial<Omit<NuevoProducto, "stockActual">>;
 
 export interface Movimiento {
   uuid: string;
@@ -45,10 +48,9 @@ export interface FiltrosCatalogo {
 
 export interface KpisCatalogo {
   total: number;
-  optimo: number;
+  suficiente: number;
   bajo: number;
-  critico: number;
-  agotados: number;
+  agotado: number;
 }
 
 export type TabMovimientos = "todos" | "entradas" | "salidas";
