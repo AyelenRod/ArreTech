@@ -26,20 +26,21 @@ export default async function TicketPage({ params }: PageProps<"/tickets/[id]">)
 
   const ticket = resultado.datos;
   const abierto = esTicketAbierto(ticket);
-  const puedeEditar = abierto && tienePermiso(sesion.rol, "tickets.editar");
-  const puedeGestionarPiezas = abierto && tienePermiso(sesion.rol, "tickets.piezas");
+  // Asignar técnico, entregar, cancelar y editar la falla son tareas de mostrador (Administrador y Ventas/Caja).
+  const recepcion = tienePermiso(sesion.rol, "tickets.crear");
+  // tickets.piezas cubre a Administrador y Técnicos; de ellos solo el Administrador también es de mostrador
+  // y puede en cualquier ticket. Un Técnico, solo si es el asignado a este ticket.
+  const piezas = tienePermiso(sesion.rol, "tickets.piezas") && (recepcion || ticket.tecnicoUuid === sesion.uuid);
+  const permisos = {
+    editar: tienePermiso(sesion.rol, "tickets.editar"),
+    editarDescripcion: recepcion,
+    piezas,
+    recepcion,
+  };
   const [tecnicos, productos] = await Promise.all([
-    puedeEditar ? obtenerTecnicos() : null,
-    puedeGestionarPiezas ? obtenerProductos() : null,
+    abierto && permisos.editar && permisos.recepcion ? obtenerTecnicos() : null,
+    abierto && permisos.piezas ? obtenerProductos() : null,
   ]);
 
-  return (
-    <TicketDetalleView
-      ticket={ticket}
-      puedeEditar={puedeEditar}
-      puedeGestionarPiezas={puedeGestionarPiezas}
-      tecnicos={tecnicos}
-      productos={productos}
-    />
-  );
+  return <TicketDetalleView ticketInicial={ticket} permisos={permisos} tecnicos={tecnicos} productos={productos} />;
 }

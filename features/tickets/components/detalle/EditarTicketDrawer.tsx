@@ -10,14 +10,23 @@ import { ejecutarAccion } from "./ejecutarAccion";
 interface EditarTicketDrawerProps {
   ticket: Ticket;
   abierto: boolean;
+  puedeEditarDescripcion: boolean;
   onCerrar: () => void;
+  onActualizar: (ticket: Ticket) => void;
 }
 
-export function EditarTicketDrawer({ ticket, abierto, onCerrar }: EditarTicketDrawerProps) {
+export function EditarTicketDrawer({
+  ticket,
+  abierto,
+  puedeEditarDescripcion,
+  onCerrar,
+  onActualizar,
+}: EditarTicketDrawerProps) {
   const enviar = async (datos: DatosFormulario) => {
     const cambios = obtenerCambios(ticket, datos);
+    if (!puedeEditarDescripcion) delete cambios.descripcionProblema;
     if (Object.keys(cambios).length === 0) return;
-    await ejecutarAccion(actualizarTicket(ticket.uuid, cambios));
+    onActualizar(await ejecutarAccion(actualizarTicket(ticket.uuid, cambios)));
   };
 
   return (
@@ -39,7 +48,9 @@ export function EditarTicketDrawer({ ticket, abierto, onCerrar }: EditarTicketDr
         minRows={3}
         maxLength={LIMITES_NUEVO_TICKET.falla}
         defaultValue={ticket.descripcionProblema}
-        isRequired
+        isReadOnly={!puedeEditarDescripcion}
+        description={puedeEditarDescripcion ? undefined : "Solo el mostrador o un Administrador puede cambiarla."}
+        isRequired={puedeEditarDescripcion}
       />
       <Input
         name="costoManoObra"

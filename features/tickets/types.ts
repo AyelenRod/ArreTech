@@ -24,8 +24,10 @@ export interface Ticket {
   equipoModelo: string;
   numeroSerie: string | null;
   especificaciones: string | null;
-  usuarioUuid: string;
-  usuarioNombre: string;
+  usuarioAperturaUuid: string;
+  usuarioAperturaNombre: string;
+  tecnicoUuid: string | null;
+  tecnicoNombre: string | null;
   descripcionProblema: string;
   estado: EstadoTicket;
   fechaEntrega: string | null;
@@ -49,9 +51,16 @@ export type NuevoTicket = Pick<
 export type ActualizacionTicket = Partial<
   Pick<
     Ticket,
-    "estado" | "usuarioUuid" | "descripcionProblema" | "fechaEntrega" | "costoManoObra" | "evidencias"
+    "estado" | "tecnicoUuid" | "descripcionProblema" | "fechaEntrega" | "costoManoObra" | "evidencias"
   >
 >;
+
+export interface PermisosTicket {
+  editar: boolean;
+  editarDescripcion: boolean;
+  piezas: boolean;
+  recepcion: boolean;
+}
 
 export interface Tecnico {
   uuid: string;
