@@ -7,11 +7,10 @@ import { Cpu } from "lucide-react";
 import { esRutaActiva, obtenerNavegacion, rutaInicial } from "@/config/navigation";
 import type { RolSistema } from "@/lib/auth/tipos";
 import { cn } from "@/lib/cn";
-import type { EstadoSistema } from "@/lib/mock-sistema";
 
 interface SidebarProps {
   rol: RolSistema;
-  estadoSistema: EstadoSistema;
+  estadoSistema: React.ReactNode;
   onNavegar?: () => void;
 }
 
@@ -40,25 +39,7 @@ export function Sidebar({ rol, estadoSistema, onNavegar }: SidebarProps) {
         </Suspense>
       </nav>
 
-      <div className="m-3 rounded-lg border border-default-200 bg-default-50 px-3 py-2.5 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold uppercase tracking-wide text-default-600">Estado sistema</span>
-          <span className="flex items-center gap-1.5 font-medium text-default-700">
-            <span
-              className={cn(
-                "size-2 rounded-full",
-                estadoSistema.enLinea ? "bg-success" : "bg-danger",
-              )}
-              aria-hidden
-            />
-            {estadoSistema.enLinea ? "En línea" : "Sin conexión"}
-          </span>
-        </div>
-        <div className="mt-1 flex items-center justify-between gap-2 text-default-500">
-          <span>Latencia nodo</span>
-          <span className="font-medium text-default-700">{estadoSistema.latenciaMs} ms</span>
-        </div>
-      </div>
+      {estadoSistema}
     </div>
   );
 }
