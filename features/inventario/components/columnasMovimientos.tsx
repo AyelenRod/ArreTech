@@ -3,46 +3,27 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { clasesTonoPunto } from "@/components/ui/tonos";
 import { cn } from "@/lib/cn";
 import { formatearFechaHora } from "@/lib/format";
-import type { MovimientoListado } from "../types";
-import {
-  cantidadConSigno,
-  etiquetasMotivo,
-  etiquetasTipo,
-  formatearUnidades,
-  obtenerFolioMovimiento,
-} from "../utils";
+import type { Movimiento } from "../types";
+import { cantidadConSigno, etiquetasTipo, formatearUnidades } from "../utils";
 
-export const columnasMovimientos: ColumnaTabla<MovimientoListado>[] = [
+export const columnasMovimientos: ColumnaTabla<Movimiento>[] = [
   {
     clave: "movimiento",
     encabezado: "Movimiento",
-    className: "min-w-48",
-    celda: (movimiento) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="flex items-center gap-2 whitespace-nowrap">
-          <span
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              clasesTonoPunto[movimiento.tipo === "entrada" ? "exito" : "peligro"],
-            )}
-            aria-hidden
-          />
-          <span className="font-semibold text-primary-700">{obtenerFolioMovimiento(movimiento)}</span>
-        </span>
-        <span className="text-xs text-default-500">{movimiento.referencia ?? "Sin referencia"}</span>
-      </div>
-    ),
-  },
-  {
-    clave: "producto",
-    encabezado: "Producto",
     className: "min-w-60",
-    celda: ({ producto }) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="font-semibold text-default-900">{producto.nombre}</span>
-        <span className="text-xs text-default-500">
-          {producto.sku} · {producto.marca}
-        </span>
+    celda: (movimiento) => (
+      <div className="flex items-start gap-2">
+        <span
+          className={cn(
+            "mt-1.5 size-2 shrink-0 rounded-full",
+            clasesTonoPunto[movimiento.tipo === "entrada" ? "exito" : "peligro"],
+          )}
+          aria-hidden
+        />
+        <div className="flex flex-col gap-0.5">
+          <span className="font-semibold text-default-900">{movimiento.productoNombre}</span>
+          <span className="text-xs text-default-500">{movimiento.referencia ?? "Sin referencia"}</span>
+        </div>
       </div>
     ),
   },
@@ -50,11 +31,8 @@ export const columnasMovimientos: ColumnaTabla<MovimientoListado>[] = [
     clave: "tipo",
     encabezado: "Tipo",
     sinSalto: true,
-    celda: (movimiento) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="font-medium text-default-900">{etiquetasTipo[movimiento.tipo]}</span>
-        <span className="text-xs text-default-500">{etiquetasMotivo[movimiento.motivo]}</span>
-      </div>
+    celda: ({ tipo }) => (
+      <StatusBadge etiqueta={etiquetasTipo[tipo]} tono={tipo === "entrada" ? "exito" : "peligro"} />
     ),
   },
   {
@@ -64,32 +42,21 @@ export const columnasMovimientos: ColumnaTabla<MovimientoListado>[] = [
     celda: (movimiento) => {
       const cantidad = cantidadConSigno(movimiento);
       return (
-        <div className="flex flex-col items-start gap-1">
-          <span
-            className={cn(
-              "font-semibold tabular-nums",
-              cantidad > 0 ? "text-success-600" : "text-danger",
-            )}
-          >
-            {cantidad > 0 ? "+" : "-"}
-            {formatearUnidades(Math.abs(cantidad))}
-          </span>
-          <StatusBadge etiqueta={`Stock: ${formatearUnidades(movimiento.stockResultante)}`} tono="neutro" conPunto={false} />
-        </div>
+        <span className={cn("font-semibold tabular-nums", cantidad > 0 ? "text-success-600" : "text-danger")}>
+          {cantidad > 0 ? "+" : "-"}
+          {formatearUnidades(Math.abs(cantidad))}
+        </span>
       );
     },
   },
   {
     clave: "fecha",
-    encabezado: "Fecha / responsable",
+    encabezado: "Fecha y registró",
     sinSalto: true,
-    celda: ({ createdAt, responsable }) => (
+    celda: ({ fechaCreacion, usuarioNombre }) => (
       <div className="flex flex-col gap-0.5">
-        <span className="font-medium text-default-900">{formatearFechaHora(createdAt)}</span>
-        <span className="text-xs text-default-500">
-          {responsable.nombreCorto}
-          {responsable.rol && ` · ${responsable.rol}`}
-        </span>
+        <span className="font-medium text-default-900">{formatearFechaHora(fechaCreacion)}</span>
+        <span className="text-xs text-default-500">{usuarioNombre}</span>
       </div>
     ),
   },

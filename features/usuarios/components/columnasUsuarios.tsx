@@ -1,3 +1,5 @@
+import { Pencil, UserX } from "lucide-react";
+import { ActionButton } from "@/components/ui/ActionButton";
 import type { ColumnaTabla } from "@/components/ui/DataTable";
 import { InsigniaEstatus } from "@/components/ui/InsigniaEstatus";
 import { clasesTonoPunto } from "@/components/ui/tonos";
@@ -5,7 +7,16 @@ import { cn } from "@/lib/cn";
 import type { Rol, Usuario } from "../types";
 import { obtenerNombreCompleto, obtenerTonoRol } from "../utils";
 
-export function crearColumnasUsuarios(roles: Rol[]): ColumnaTabla<Usuario>[] {
+interface AccionesUsuario {
+  uuidSesion: string;
+  onEditar: (usuario: Usuario) => void;
+  onDarDeBaja: (usuario: Usuario) => void;
+}
+
+export function crearColumnasUsuarios(
+  roles: Rol[],
+  { uuidSesion, onEditar, onDarDeBaja }: AccionesUsuario,
+): ColumnaTabla<Usuario>[] {
   const descripciones = new Map(roles.map((rol) => [rol.nombre, rol.descripcion]));
 
   return [
@@ -53,6 +64,36 @@ export function crearColumnasUsuarios(roles: Rol[]): ColumnaTabla<Usuario>[] {
       encabezado: "Estado",
       sinSalto: true,
       celda: (usuario) => <InsigniaEstatus activo={usuario.estado === "activo"} />,
+    },
+    {
+      clave: "acciones",
+      encabezado: "Acciones",
+      alineacion: "derecha",
+      sinSalto: true,
+      celda: (usuario) => {
+        const nombre = obtenerNombreCompleto(usuario);
+        return (
+          <div className="flex justify-end gap-1">
+            <ActionButton
+              variante="fantasma"
+              soloIcono
+              icono={<Pencil />}
+              aria-label={`Editar a ${nombre}`}
+              onPress={() => onEditar(usuario)}
+            />
+            {usuario.uuid !== uuidSesion && (
+              <ActionButton
+                variante="fantasma"
+                soloIcono
+                icono={<UserX />}
+                aria-label={`Dar de baja a ${nombre}`}
+                onPress={() => onDarDeBaja(usuario)}
+                className="text-danger"
+              />
+            )}
+          </div>
+        );
+      },
     },
   ];
 }

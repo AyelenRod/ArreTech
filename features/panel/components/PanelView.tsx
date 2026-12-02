@@ -1,15 +1,29 @@
+import { AvisoConsulta } from "@/components/ui/AvisoConsulta";
+import { obtenerProductos } from "@/features/inventario/services/productos.service";
+import { obtenerOpcionesCliente, obtenerTickets } from "@/features/tickets/services/tickets.service";
+import type { ResultadoConsulta } from "@/lib/api/resultados";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { obtenerIndicadores, obtenerOrdenesActivas, obtenerReabastecimiento } from "../services/panelService";
+import { cn } from "@/lib/cn";
+import { calcularResumenInventario, obtenerAlertas, obtenerTicketsActivos } from "../utils";
 import { AccionesPanel } from "./AccionesPanel";
 import { AlertasReabastecimiento } from "./AlertasReabastecimiento";
-import { OrdenesActivas } from "./OrdenesActivas";
 import { ResumenInventario } from "./ResumenInventario";
+import { TicketsActivos } from "./TicketsActivos";
 
-export async function PanelView() {
-  const [indicadores, ordenes, reabastecimiento] = await Promise.all([
-    obtenerIndicadores(),
-    obtenerOrdenesActivas(),
-    obtenerReabastecimiento(),
+interface PanelViewProps {
+  puedeVerTickets: boolean;
+  puedeCrearTickets: boolean;
+}
+
+function AvisoDeBloque({ recurso, resultado }: { recurso: string; resultado: Exclude<ResultadoConsulta<unknown>, { estado: "ok" }> }) {
+  return <AvisoConsulta recurso={recurso} mensajeError={resultado.estado === "error" ? resultado.mensaje : undefined} />;
+}
+
+export async function PanelView({ puedeVerTickets, puedeCrearTickets }: PanelViewProps) {
+  const [productos, tickets, clientes] = await Promise.all([
+    obtenerProductos(),
+    puedeVerTickets ? obtenerTickets() : null,
+    puedeCrearTickets ? obtenerOpcionesCliente() : null,
   ]);
 
   return (
@@ -17,13 +31,24 @@ export async function PanelView() {
       <PageHeader
         migas={[{ etiqueta: "Centro de operaciones" }, { etiqueta: "Taller y Logística" }]}
         titulo="Panel de Control Operativo"
-        descripcion="Métricas en tiempo real de inventarios, servicios y estado de operaciones"
-        acciones={<AccionesPanel />}
+        descripcion="Resumen del inventario y de los tickets de servicio activos."
+        acciones={<AccionesPanel clientes={clientes} />}
       />
-      <ResumenInventario indicadores={indicadores} />
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-        <OrdenesActivas ordenes={ordenes} />
-        <AlertasReabastecimiento reabastecimiento={reabastecimiento} />
+
+      {productos.estado === "ok" && <ResumenInventario resumen={calcularResumenInventario(productos.datos)} />}
+
+      <div className={cn("grid grid-cols-1 items-start gap-4", tickets && "xl:grid-cols-[minmax(0,1fr)_19rem]")}>
+        {tickets &&
+          (tickets.estado === "ok" ? (
+            <TicketsActivos tickets={obtenerTicketsActivos(tickets.datos)} />
+          ) : (
+            <AvisoDeBloque recurso="los tickets" resultado={tickets} />
+          ))}
+        {productos.estado === "ok" ? (
+          <AlertasReabastecimiento alertas={obtenerAlertas(productos.datos)} />
+        ) : (
+          <AvisoDeBloque recurso="los productos" resultado={productos} />
+        )}
       </div>
     </>
   );

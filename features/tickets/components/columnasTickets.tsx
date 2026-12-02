@@ -1,147 +1,90 @@
-import { ChevronRight, Package } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ColumnaTabla } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { clasesTonoPunto } from "@/components/ui/tonos";
 import { cn } from "@/lib/cn";
-import { formatearFechaHora } from "@/lib/format";
-import type { TicketListado } from "../types";
-import {
-  etiquetasCompromiso,
-  etiquetasEstado,
-  etiquetasPrioridad,
-  evaluarCompromiso,
-  obtenerFolioTicket,
-  tonosCompromiso,
-  tonosEstado,
-  tonosPrioridad,
-} from "../utils";
-import { InicialesUsuario } from "./InicialesUsuario";
+import { formatearFechaHora, formatearMoneda } from "@/lib/format";
+import type { Ticket } from "../types";
+import { esEntregaVencida, estadosTicket, obtenerReferencia, rutaTicket } from "../utils";
 
-export function rutaTicket(ticket: Pick<TicketListado, "uuid">): string {
-  return `/tickets/${ticket.uuid}`;
-}
-
-export function crearColumnasTickets(fechaCorte: string): ColumnaTabla<TicketListado>[] {
+export function crearColumnasTickets(fechaCorte: string): ColumnaTabla<Ticket>[] {
   return [
     {
-      clave: "folio",
-      encabezado: "Folio",
+      clave: "ticket",
+      encabezado: "Ticket",
       sinSalto: true,
       celda: (ticket) => (
         <div className="flex flex-col gap-0.5">
           <span className="flex items-center gap-2">
             <span
-              className={cn("size-2 shrink-0 rounded-full", clasesTonoPunto[tonosPrioridad[ticket.pendiente.prioridad]])}
+              className={cn("size-2 shrink-0 rounded-full", clasesTonoPunto[estadosTicket[ticket.estado].tono])}
               aria-hidden
             />
             <Link href={rutaTicket(ticket)} className="font-semibold text-primary-700 hover:underline">
-              {obtenerFolioTicket(ticket)}
+              Ref. {obtenerReferencia(ticket)}
             </Link>
           </span>
-          <span className="pl-4 text-xs text-default-500">{ticket.pendiente.ubicacion}</span>
+          <span className="pl-4 text-xs text-default-500">{formatearFechaHora(ticket.fechaCreacion)}</span>
         </div>
       ),
     },
     {
       clave: "cliente",
-      encabezado: "Cliente y contacto",
-      className: "min-w-52",
-      celda: ({ cliente }) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="font-semibold text-default-900">{cliente.nombre}</span>
-          {cliente.correo && <span className="break-all text-xs text-default-500">{cliente.correo}</span>}
-          {cliente.telefono && <span className="whitespace-nowrap text-xs text-default-500">{cliente.telefono}</span>}
-        </div>
-      ),
+      encabezado: "Cliente",
+      className: "min-w-32",
+      celda: (ticket) => <span className="font-semibold text-default-900">{ticket.clienteNombre}</span>,
     },
     {
       clave: "equipo",
-      encabezado: "Equipo / modelo",
-      className: "min-w-52",
-      celda: ({ pendiente: { equipo } }) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="font-semibold text-default-900">{equipo.modelo}</span>
-          <span className="text-xs text-default-500">
-            <span className="whitespace-nowrap">S/N: {equipo.numeroSerie ?? "Sin serie"}</span>
-            {equipo.especificaciones && ` · ${equipo.especificaciones}`}
-          </span>
-        </div>
-      ),
-    },
-    {
-      clave: "falla",
-      encabezado: "Falla reportada",
-      className: "min-w-64",
+      encabezado: "Equipo / falla",
+      className: "min-w-44",
       celda: (ticket) => (
-        <div className="flex flex-col items-start gap-1.5">
-          <span className="text-default-900">{ticket.descripcionProblema}</span>
-          {ticket.primerConcepto && (
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700">
-              <Package className="size-3 shrink-0" aria-hidden />
-              <span className="truncate">{ticket.primerConcepto}</span>
-            </span>
-          )}
-        </div>
-      ),
-    },
-    {
-      clave: "tecnico",
-      encabezado: "Técnico",
-      className: "min-w-48",
-      celda: ({ tecnico }) => (
-        <div className="flex items-center gap-2.5">
-          <InicialesUsuario iniciales={tecnico.iniciales} />
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="font-semibold text-default-900">{tecnico.nombre}</span>
-            <span className="text-xs text-default-500">{tecnico.especialidad ?? tecnico.rol ?? "—"}</span>
-          </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="font-semibold text-default-900">{ticket.equipoModelo}</span>
+          <span className="text-xs text-default-500">
+            {ticket.tipoEquipo}
+            {ticket.numeroSerie && ` · S/N: ${ticket.numeroSerie}`}
+          </span>
+          <span className="line-clamp-2 text-xs text-default-600">{ticket.descripcionProblema}</span>
         </div>
       ),
     },
     {
       clave: "estado",
-      encabezado: "Estado / prioridad",
+      encabezado: "Estado / responsable",
       sinSalto: true,
       celda: (ticket) => (
         <div className="flex flex-col items-start gap-1.5">
-          <StatusBadge etiqueta={etiquetasEstado[ticket.estado]} tono={tonosEstado[ticket.estado]} />
-          <span className="text-xs text-default-500">
-            Prioridad {etiquetasPrioridad[ticket.pendiente.prioridad].toLowerCase()}
+          <StatusBadge {...estadosTicket[ticket.estado]} />
+          <span className="text-xs text-default-500">{ticket.usuarioNombre}</span>
+        </div>
+      ),
+    },
+    {
+      clave: "entrega",
+      encabezado: "Entrega / total",
+      sinSalto: true,
+      celda: (ticket) => (
+        <div className="flex flex-col items-start gap-1">
+          <span className="font-medium text-default-900">
+            {ticket.fechaEntrega ? formatearFechaHora(ticket.fechaEntrega) : "Sin fecha"}
+          </span>
+          {esEntregaVencida(ticket, fechaCorte) && <StatusBadge etiqueta="Vencida" tono="peligro" conPunto={false} />}
+          <span className="text-xs tabular-nums text-default-500">
+            {ticket.costoTotal === null ? "Sin costo registrado" : formatearMoneda(ticket.costoTotal)}
           </span>
         </div>
       ),
     },
     {
-      clave: "compromiso",
-      encabezado: "Compromiso",
-      sinSalto: true,
-      celda: (ticket) => {
-        const compromiso = evaluarCompromiso(ticket, fechaCorte);
-        return (
-          <div className="flex flex-col items-start gap-1.5">
-            <span className="font-medium text-default-900">
-              {ticket.fechaEntrega ? formatearFechaHora(ticket.fechaEntrega) : "—"}
-            </span>
-            {ticket.estado !== "entregado" && (
-              <StatusBadge
-                etiqueta={etiquetasCompromiso[compromiso]}
-                tono={tonosCompromiso[compromiso]}
-                conPunto={false}
-              />
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      clave: "acciones",
-      encabezado: "Detalle",
+      clave: "detalle",
+      encabezado: <span className="sr-only">Detalle</span>,
       alineacion: "derecha",
       celda: (ticket) => (
         <Link
           href={rutaTicket(ticket)}
-          aria-label={`Ver detalle de ${obtenerFolioTicket(ticket)}`}
+          aria-label={`Ver detalle del ticket ${obtenerReferencia(ticket)}`}
           className="inline-flex size-8 items-center justify-center rounded-lg text-default-500 hover:bg-default-100 hover:text-primary"
         >
           <ChevronRight className="size-4" aria-hidden />

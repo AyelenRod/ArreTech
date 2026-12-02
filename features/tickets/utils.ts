@@ -1,312 +1,108 @@
-import type { Tono } from "@/components/ui/tonos";
 import type { OpcionSelect } from "@/components/ui/FilterBar";
+import type { DatosFormulario, ErroresFormulario } from "@/components/ui/FormOverlay";
+import type { Tono } from "@/components/ui/tonos";
 import type { ColumnaCsv } from "@/lib/csv";
 import { formatearFechaHora } from "@/lib/format";
 import type {
+  ActualizacionTicket,
   EstadoTicket,
   FiltrosTickets,
-  Importes,
-  FaltantePieza,
   KpisTickets,
-  MotivoFaltante,
-  PrioridadTicket,
-  ProductoTicket,
-  RequerimientoPieza,
+  PiezaTicket,
   TabTickets,
-  TicketListado,
-  TicketServicio,
-  TipoEquipo,
-  UsuarioTicket,
+  Ticket,
 } from "./types";
 
-export const TAMANO_PAGINA = 6;
+export const TAMANO_PAGINA = 10;
 
-/** IVA trasladado sobre refacciones y mano de obra. */
-export const TASA_IVA = 0.16;
-
-/** Valor de `productos.categoria` con el que se registra la mano de obra en `detalle_ticket`. */
-export const CATEGORIA_MANO_DE_OBRA = "Mano de obra";
-
-/** Orden del flujo de `estado_ticket`; la etapa es la posición + 1. */
-export const ESTADOS_TICKET: EstadoTicket[] = ["recibido", "en_reparacion", "terminado", "entregado"];
-
-export const etiquetasEstado: Record<EstadoTicket, string> = {
-  recibido: "Recibido",
-  en_reparacion: "En reparación",
-  terminado: "Terminado",
-  entregado: "Entregado",
+export const estadosTicket: Record<EstadoTicket, { etiqueta: string; tono: Tono }> = {
+  recibido: { etiqueta: "Recibido", tono: "neutro" },
+  en_diagnostico: { etiqueta: "En diagnóstico", tono: "destacado" },
+  en_reparacion: { etiqueta: "En reparación", tono: "primario" },
+  esperando_pieza: { etiqueta: "Esperando pieza", tono: "advertencia" },
+  terminado: { etiqueta: "Terminado", tono: "exito" },
+  entregado: { etiqueta: "Entregado", tono: "neutro" },
+  cancelado: { etiqueta: "Cancelado", tono: "peligro" },
 };
 
-export const etiquetasTab: Record<TabTickets, string> = {
-  todos: "Todos",
-  recibido: "Recibidos",
-  en_reparacion: "En reparación",
-  terminado: "Terminados",
-  entregado: "Entregados",
+export const transicionesEstado: Record<EstadoTicket, EstadoTicket[]> = {
+  recibido: ["en_diagnostico"],
+  en_diagnostico: ["en_reparacion", "esperando_pieza", "terminado"],
+  en_reparacion: ["terminado", "esperando_pieza"],
+  esperando_pieza: ["en_reparacion"],
+  terminado: ["entregado", "en_reparacion"],
+  entregado: [],
+  cancelado: [],
 };
 
-export const tonosEstado: Record<EstadoTicket, Tono> = {
-  recibido: "primario",
-  en_reparacion: "advertencia",
-  terminado: "exito",
-  entregado: "neutro",
+export const accionesEstado: Partial<Record<EstadoTicket, string>> = {
+  en_diagnostico: "Iniciar diagnóstico",
+  en_reparacion: "Pasar a reparación",
+  esperando_pieza: "Marcar en espera de pieza",
+  terminado: "Marcar como terminado",
+  entregado: "Marcar como entregado",
 };
 
-export const etiquetasPrioridad: Record<PrioridadTicket, string> = {
-  alta: "Alta",
-  media: "Media",
-  baja: "Baja",
-};
+const PATRON_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PATRON_IMPORTE = /^\d+(?:\.\d{1,2})?$/;
+const PATRON_ENTERO = /^\d+$/;
+const MAXIMO_IMPORTE = 99_999_999.99;
 
-export const tonosPrioridad: Record<PrioridadTicket, Tono> = {
-  alta: "peligro",
-  media: "advertencia",
-  baja: "neutro",
-};
-
-export const TIPOS_EQUIPO: TipoEquipo[] = ["Laptop", "Escritorio", "All-in-One", "Servidor", "Impresora"];
-
-/** Usuarios que pueden quedar en `tickets_servicio.id_usuario` según la tabla de permisos. */
-const ROLES_TECNICOS = new Set(["Técnicos", "Administrador"]);
-
-export const FILTROS_INICIALES: FiltrosTickets = {
-  busqueda: "",
-  tecnico: "",
-  prioridad: "",
-  tipoEquipo: "",
-};
-
-function normalizar(texto: string): string {
-  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export function esUuid(valor: string): boolean {
+  return PATRON_UUID.test(valor);
 }
 
-function coincide(termino: string, textos: (string | null | undefined)[]): boolean {
-  return textos.some((texto) => texto && normalizar(texto).includes(termino));
+export function aValorFechaLocal(iso: string | null): string {
+  if (!iso) return "";
+  const fecha = new Date(iso);
+  return new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export function obtenerFolioTicket(ticket: Pick<TicketServicio, "id" | "createdAt">): string {
-  return `TCK-${ticket.createdAt.slice(0, 4)}-${String(ticket.id).padStart(4, "0")}`;
+function leerImporte(valor: string): number {
+  return Number(valor.replace(/,/g, ""));
 }
 
-/* ---------- Importes ---------- */
-
-function aCentavos(valor: number): number {
-  return Math.round(valor * 100);
+export function validarImporte(valor: string): string | undefined {
+  const texto = valor.trim().replace(/,/g, "");
+  if (!texto) return undefined;
+  if (!PATRON_IMPORTE.test(texto)) return "Escribe un importe válido, sin signo y con hasta 2 decimales.";
+  if (Number(texto) > MAXIMO_IMPORTE) return "El importe es demasiado grande.";
+  return undefined;
 }
 
-export function esManoDeObra(producto: Pick<ProductoTicket, "categoria">): boolean {
-  return producto.categoria === CATEGORIA_MANO_DE_OBRA;
+export function validarCantidadPieza(valor: string, existencia: number | undefined): string | undefined {
+  const texto = valor.trim();
+  if (!texto) return undefined;
+  if (!PATRON_ENTERO.test(texto) || Number(texto) < 1) return "Escribe un número entero mayor que 0.";
+  if (existencia !== undefined && Number(texto) > existencia) return `Solo hay ${existencia} en existencia.`;
+  return undefined;
 }
 
-export function calcularImporteLinea(linea: { cantidad: number; precioUnitario: number }): number {
-  return aCentavos(linea.cantidad * linea.precioUnitario) / 100;
-}
-
-/** Se calcula en centavos para no arrastrar errores de punto flotante. */
-export function calcularImportes(
-  lineas: { cantidad: number; precioUnitario: number; producto: Pick<ProductoTicket, "categoria"> }[],
-): Importes {
-  let refacciones = 0;
-  let manoDeObra = 0;
-  for (const linea of lineas) {
-    const importe = aCentavos(linea.cantidad * linea.precioUnitario);
-    if (esManoDeObra(linea.producto)) manoDeObra += importe;
-    else refacciones += importe;
-  }
-  const subtotal = refacciones + manoDeObra;
-  const iva = Math.round(subtotal * TASA_IVA);
+export function validarEdicionTicket({ descripcionProblema, costoManoObra }: DatosFormulario): ErroresFormulario {
   return {
-    refacciones: refacciones / 100,
-    manoDeObra: manoDeObra / 100,
-    subtotal: subtotal / 100,
-    iva: iva / 100,
-    total: (subtotal + iva) / 100,
+    descripcionProblema: descripcionProblema ? undefined : "Describe la falla reportada.",
+    costoManoObra: validarImporte(costoManoObra),
   };
 }
 
-export function formatearCantidad(cantidad: number, manoDeObra: boolean): string {
-  if (manoDeObra) return `${cantidad} serv.`;
-  return `${cantidad} ${cantidad === 1 ? "pza" : "pzas"}`;
-}
+export function obtenerCambios(ticket: Ticket, datos: DatosFormulario): ActualizacionTicket {
+  const cambios: ActualizacionTicket = {};
+  const costoManoObra = leerImporte(datos.costoManoObra || "0");
 
-/* ---------- Etapas, tiempos y compromiso ---------- */
-
-export function obtenerEtapa(estado: EstadoTicket): { etapa: number; total: number; fraccion: number } {
-  const etapa = ESTADOS_TICKET.indexOf(estado) + 1;
-  return { etapa, total: ESTADOS_TICKET.length, fraccion: etapa / ESTADOS_TICKET.length };
-}
-
-/** Fecha en que el ticket pasó a `terminado`, tomada de la trazabilidad. */
-export function obtenerFechaTerminado(ticket: Pick<TicketServicio, "pendiente">): string | null {
-  return ticket.pendiente.trazabilidad.find((evento) => evento.estado === "terminado")?.fecha ?? null;
-}
-
-export function minutosEntre(desde: string, hasta: string): number {
-  return Math.max(0, Math.round((Date.parse(hasta) - Date.parse(desde)) / 60_000));
-}
-
-export function formatearDuracion(minutos: number): string {
-  const dias = Math.floor(minutos / 1440);
-  const horas = Math.floor((minutos % 1440) / 60);
-  const resto = minutos % 60;
-  if (dias > 0) return `${dias} d ${horas} h`;
-  return `${horas} h ${String(resto).padStart(2, "0")} m`;
-}
-
-/** Tiempo desde la recepción hasta que quedó terminado (o hasta la fecha de corte si sigue abierto). */
-export function calcularTiempoEnTaller(ticket: TicketServicio, fechaCorte: string): number {
-  return minutosEntre(ticket.createdAt, obtenerFechaTerminado(ticket) ?? fechaCorte);
-}
-
-export type EstadoCompromiso = "sin_fecha" | "en_tiempo" | "vencido" | "cumplido" | "con_retraso";
-
-/** El compromiso se cumple si el equipo quedó terminado antes de `fecha_entrega`. */
-export function evaluarCompromiso(ticket: TicketServicio, fechaCorte: string): EstadoCompromiso {
-  if (!ticket.fechaEntrega) return "sin_fecha";
-  const limite = Date.parse(ticket.fechaEntrega);
-  const terminado = obtenerFechaTerminado(ticket);
-  if (terminado) return Date.parse(terminado) <= limite ? "cumplido" : "con_retraso";
-  return Date.parse(fechaCorte) > limite ? "vencido" : "en_tiempo";
-}
-
-export const etiquetasCompromiso: Record<EstadoCompromiso, string> = {
-  sin_fecha: "Sin fecha compromiso",
-  en_tiempo: "En tiempo",
-  vencido: "Vencido",
-  cumplido: "Cumplido",
-  con_retraso: "Terminado con retraso",
-};
-
-export const tonosCompromiso: Record<EstadoCompromiso, Tono> = {
-  sin_fecha: "neutro",
-  en_tiempo: "primario",
-  vencido: "peligro",
-  cumplido: "exito",
-  con_retraso: "advertencia",
-};
-
-/* ---------- Listado ---------- */
-
-function cumpleTab(ticket: TicketServicio, tab: TabTickets): boolean {
-  return tab === "todos" || ticket.estado === tab;
-}
-
-export function contarPorTab(tickets: TicketServicio[]): Record<TabTickets, number> {
-  const conteos = { todos: tickets.length } as Record<TabTickets, number>;
-  for (const estado of ESTADOS_TICKET) {
-    conteos[estado] = tickets.filter((ticket) => ticket.estado === estado).length;
+  if (datos.descripcionProblema !== ticket.descripcionProblema) {
+    cambios.descripcionProblema = datos.descripcionProblema;
   }
-  return conteos;
-}
-
-export function filtrarTickets(tickets: TicketListado[], tab: TabTickets, filtros: FiltrosTickets): TicketListado[] {
-  const termino = normalizar(filtros.busqueda.trim());
-  return tickets.filter((ticket) => {
-    if (!cumpleTab(ticket, tab)) return false;
-    if (filtros.tecnico && String(ticket.idUsuario) !== filtros.tecnico) return false;
-    if (filtros.prioridad && ticket.pendiente.prioridad !== filtros.prioridad) return false;
-    if (filtros.tipoEquipo && ticket.pendiente.equipo.tipo !== filtros.tipoEquipo) return false;
-    if (!termino) return true;
-    return coincide(termino, [
-      obtenerFolioTicket(ticket),
-      ticket.cliente.nombre,
-      ticket.pendiente.equipo.modelo,
-      ticket.pendiente.equipo.numeroSerie,
-    ]);
-  });
-}
-
-/** Activos: todo lo que no se ha entregado. SLA: terminados a tiempo entre los que ya terminaron. */
-export function calcularKpisTickets(tickets: TicketServicio[], fechaCorte: string): KpisTickets {
-  let cumplidos = 0;
-  let evaluados = 0;
-  for (const ticket of tickets) {
-    const compromiso = evaluarCompromiso(ticket, fechaCorte);
-    if (compromiso === "cumplido" || compromiso === "con_retraso") {
-      evaluados += 1;
-      if (compromiso === "cumplido") cumplidos += 1;
-    }
+  if (costoManoObra !== ticket.costoManoObra) cambios.costoManoObra = costoManoObra;
+  if (datos.evidencias !== (ticket.evidencias ?? "")) cambios.evidencias = datos.evidencias;
+  if (datos.fechaEntrega !== aValorFechaLocal(ticket.fechaEntrega)) {
+    cambios.fechaEntrega = datos.fechaEntrega ? new Date(datos.fechaEntrega).toISOString() : null;
   }
-  return {
-    activos: tickets.filter((ticket) => ticket.estado !== "entregado").length,
-    enReparacion: tickets.filter((ticket) => ticket.estado === "en_reparacion").length,
-    terminados: tickets.filter((ticket) => ticket.estado === "terminado").length,
-    slaCumplido: evaluados > 0 ? cumplidos / evaluados : null,
-    slaEvaluados: evaluados,
-  };
+  return cambios;
 }
 
-/* ---------- Verificación de piezas ---------- */
+export const TABS_TICKETS: TabTickets[] = ["todos", ...(Object.keys(estadosTicket) as EstadoTicket[])];
 
-/** Mismo criterio que inventario: crítico cuando el stock es ≤ 50 % del mínimo (incluye agotados). */
-export function esStockCritico(producto: Pick<ProductoTicket, "stockActual" | "stockMinimo">): boolean {
-  return producto.stockMinimo > 0 && producto.stockActual * 2 <= producto.stockMinimo;
-}
-
-export const etiquetasMotivoFaltante: Record<MotivoFaltante, string> = {
-  insuficiente: "Stock insuficiente",
-  critico: "Stock crítico",
-};
-
-/**
- * Refacciones de tickets abiertos (estado ≠ entregado) que aún no tienen salida de almacén y cuyo
- * producto no alcanza para la cantidad requerida o está en nivel crítico. La mano de obra se omite.
- */
-export function calcularFaltantesPiezas(
-  requerimientos: RequerimientoPieza[],
-  productos: ProductoTicket[],
-): FaltantePieza[] {
-  const porId = new Map(productos.map((producto) => [producto.id, producto]));
-  const faltantes: FaltantePieza[] = [];
-  for (const requerimiento of requerimientos) {
-    if (requerimiento.estado === "entregado" || requerimiento.conSalida) continue;
-    const producto = porId.get(requerimiento.idProducto);
-    if (!producto || esManoDeObra(producto)) continue;
-    const motivos: MotivoFaltante[] = [];
-    if (producto.stockActual < requerimiento.cantidad) motivos.push("insuficiente");
-    if (esStockCritico(producto)) motivos.push("critico");
-    if (motivos.length === 0) continue;
-    faltantes.push({
-      idDetalle: requerimiento.idDetalle,
-      folio: requerimiento.folio,
-      uuidTicket: requerimiento.uuidTicket,
-      sku: producto.sku,
-      pieza: producto.nombre,
-      cantidadRequerida: requerimiento.cantidad,
-      stockDisponible: producto.stockActual,
-      stockMinimo: producto.stockMinimo,
-      motivos,
-    });
-  }
-  return faltantes.sort((a, b) => a.folio.localeCompare(b.folio) || a.pieza.localeCompare(b.pieza, "es"));
-}
-
-export function contarTicketsConFaltantes(faltantes: FaltantePieza[]): number {
-  return new Set(faltantes.map((faltante) => faltante.uuidTicket)).size;
-}
-
-export function obtenerOpcionesTecnico(tickets: TicketListado[]): OpcionSelect[] {
-  const porId = new Map<number, string>();
-  for (const ticket of tickets) porId.set(ticket.tecnico.id, ticket.tecnico.nombre);
-  return [...porId.entries()]
-    .sort((a, b) => a[1].localeCompare(b[1], "es"))
-    .map(([id, nombre]) => ({ valor: String(id), etiqueta: nombre }));
-}
-
-export function esTecnicoAsignable(usuario: Pick<UsuarioTicket, "rol" | "estado">): boolean {
-  return usuario.estado === "activo" && ROLES_TECNICOS.has(usuario.rol);
-}
-
-/** `evidencias` es texto libre: cada línea no vacía es una captura. */
-export function obtenerEvidencias(texto: string | null): string[] {
-  if (!texto) return [];
-  return texto
-    .split(/\r?\n/)
-    .map((linea) => linea.trim())
-    .filter(Boolean);
-}
-
-/* ---------- Formulario ---------- */
+export const TIPOS_EQUIPO = ["Laptop", "Escritorio", "All-in-One", "Servidor", "Impresora", "Otro"];
 
 export const LIMITES_NUEVO_TICKET = {
   modelo: 100,
@@ -315,36 +111,118 @@ export const LIMITES_NUEVO_TICKET = {
   falla: 1000,
 };
 
-export function validarTextoObligatorio(valor: string, campo: string): string | undefined {
-  if (valor.length > 0 && !valor.trim()) return `Escribe ${campo}; no puede quedar solo con espacios.`;
-  return undefined;
+export const FILTROS_INICIALES: FiltrosTickets = {
+  busqueda: "",
+  responsable: "",
+  tipoEquipo: "",
+  soloMios: false,
+};
+
+export function obtenerReferencia({ uuid }: Pick<Ticket, "uuid">): string {
+  return uuid.slice(0, 8).toUpperCase();
 }
 
-export function validarNumeroSerie(valor: string): string | undefined {
-  const texto = valor.trim();
-  if (!texto) return undefined;
-  if (!/^[A-Za-z0-9][A-Za-z0-9\-/ ]*$/.test(texto)) {
-    return "Usa solo letras, números, guiones o diagonales (ej. 12L-9912A-RX).";
-  }
-  return undefined;
+export function rutaTicket({ uuid }: Pick<Ticket, "uuid">): string {
+  return `/tickets/${uuid}`;
 }
 
-/* ---------- Exportación ---------- */
+export function esTicketAbierto({ estado }: Pick<Ticket, "estado">): boolean {
+  return estado !== "entregado" && estado !== "cancelado";
+}
 
-export const columnasCsvTickets: ColumnaCsv<TicketListado>[] = [
-  { encabezado: "Folio", valor: (t) => obtenerFolioTicket(t) },
-  { encabezado: "Fecha de recepción", valor: (t) => formatearFechaHora(t.createdAt) },
-  { encabezado: "Estado", valor: (t) => etiquetasEstado[t.estado] },
-  { encabezado: "Prioridad", valor: (t) => etiquetasPrioridad[t.pendiente.prioridad] },
-  { encabezado: "Cliente", valor: (t) => t.cliente.nombre },
-  { encabezado: "Teléfono", valor: (t) => t.cliente.telefono },
-  { encabezado: "Correo", valor: (t) => t.cliente.correo },
-  { encabezado: "Tipo de equipo", valor: (t) => t.pendiente.equipo.tipo },
-  { encabezado: "Equipo / modelo", valor: (t) => t.pendiente.equipo.modelo },
-  { encabezado: "Número de serie", valor: (t) => t.pendiente.equipo.numeroSerie },
-  { encabezado: "Falla reportada", valor: (t) => t.descripcionProblema },
-  { encabezado: "Técnico", valor: (t) => t.tecnico.nombre },
-  { encabezado: "Ubicación", valor: (t) => t.pendiente.ubicacion },
-  { encabezado: "Fecha compromiso", valor: (t) => (t.fechaEntrega ? formatearFechaHora(t.fechaEntrega) : null) },
-  { encabezado: "Costo total (MXN)", valor: (t) => (t.costoTotal === null ? null : t.costoTotal.toFixed(2)) },
+export function esEntregaVencida(ticket: Ticket, fechaCorte: string): boolean {
+  return (
+    ticket.fechaEntrega !== null &&
+    esTicketAbierto(ticket) &&
+    ticket.estado !== "terminado" &&
+    Date.parse(ticket.fechaEntrega) < Date.parse(fechaCorte)
+  );
+}
+
+export function ordenarTickets(tickets: Ticket[]): Ticket[] {
+  return [...tickets].sort((a, b) => Date.parse(b.fechaCreacion) - Date.parse(a.fechaCreacion));
+}
+
+export function filtrarPorTab(tickets: Ticket[], tab: TabTickets): Ticket[] {
+  return tab === "todos" ? tickets : tickets.filter((ticket) => ticket.estado === tab);
+}
+
+function normalizar(texto: string): string {
+  return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+export function filtrarTickets(
+  tickets: Ticket[],
+  tab: TabTickets,
+  filtros: FiltrosTickets,
+  usuarioActual: string,
+): Ticket[] {
+  const busqueda = normalizar(filtros.busqueda.trim());
+
+  return filtrarPorTab(tickets, tab).filter(
+    (ticket) =>
+      (!filtros.responsable || ticket.usuarioUuid === filtros.responsable) &&
+      (!filtros.tipoEquipo || ticket.tipoEquipo === filtros.tipoEquipo) &&
+      (!filtros.soloMios || ticket.usuarioUuid === usuarioActual) &&
+      normalizar(
+        `${obtenerReferencia(ticket)} ${ticket.clienteNombre} ${ticket.equipoModelo} ${ticket.numeroSerie ?? ""}`,
+      ).includes(busqueda),
+  );
+}
+
+function crearOpciones(pares: [string, string][]): OpcionSelect[] {
+  return [...new Map(pares)]
+    .map(([valor, etiqueta]) => ({ valor, etiqueta }))
+    .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, "es-MX"));
+}
+
+export function obtenerOpcionesResponsable(tickets: Ticket[]): OpcionSelect[] {
+  return crearOpciones(tickets.map((ticket) => [ticket.usuarioUuid, ticket.usuarioNombre]));
+}
+
+export function obtenerOpcionesTipoEquipo(tickets: Ticket[]): OpcionSelect[] {
+  return crearOpciones(tickets.map((ticket) => [ticket.tipoEquipo, ticket.tipoEquipo]));
+}
+
+export function calcularKpisTickets(tickets: Ticket[]): KpisTickets {
+  const contar = (...estados: EstadoTicket[]) => tickets.filter((ticket) => estados.includes(ticket.estado)).length;
+
+  return {
+    activos: tickets.filter(esTicketAbierto).length,
+    enTaller: contar("en_diagnostico", "en_reparacion"),
+    esperandoPieza: contar("esperando_pieza"),
+    porEntregar: contar("terminado"),
+  };
+}
+
+export function calcularImportePieza({ cantidad, precioUnitario }: PiezaTicket): number {
+  return cantidad * precioUnitario;
+}
+
+export function calcularImportePiezas(piezas: PiezaTicket[]): number {
+  return piezas.reduce((total, pieza) => total + calcularImportePieza(pieza), 0);
+}
+
+export function validarNuevoTicket({ equipoModelo, descripcionProblema }: DatosFormulario): ErroresFormulario {
+  return {
+    equipoModelo: equipoModelo ? undefined : "Escribe el equipo o modelo.",
+    descripcionProblema: descripcionProblema ? undefined : "Describe la falla reportada.",
+  };
+}
+
+export const columnasCsvTickets: ColumnaCsv<Ticket>[] = [
+  { encabezado: "Referencia", valor: obtenerReferencia },
+  { encabezado: "Fecha de ingreso", valor: (ticket) => formatearFechaHora(ticket.fechaCreacion) },
+  { encabezado: "Cliente", valor: (ticket) => ticket.clienteNombre },
+  { encabezado: "Tipo de equipo", valor: (ticket) => ticket.tipoEquipo },
+  { encabezado: "Equipo", valor: (ticket) => ticket.equipoModelo },
+  { encabezado: "Número de serie", valor: (ticket) => ticket.numeroSerie },
+  { encabezado: "Falla reportada", valor: (ticket) => ticket.descripcionProblema },
+  { encabezado: "Responsable", valor: (ticket) => ticket.usuarioNombre },
+  { encabezado: "Estado", valor: (ticket) => estadosTicket[ticket.estado].etiqueta },
+  {
+    encabezado: "Fecha de entrega",
+    valor: (ticket) => (ticket.fechaEntrega ? formatearFechaHora(ticket.fechaEntrega) : null),
+  },
+  { encabezado: "Total (MXN)", valor: (ticket) => ticket.costoTotal?.toFixed(2) },
 ];

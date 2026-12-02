@@ -5,7 +5,6 @@ export interface ColumnaTabla<T> {
   encabezado: React.ReactNode;
   celda: (fila: T) => React.ReactNode;
   alineacion?: "izquierda" | "centro" | "derecha";
-  /** Para importes, folios y fechas: evita que se partan en varias líneas. */
   sinSalto?: boolean;
   className?: string;
 }
@@ -32,7 +31,7 @@ export function DataTable<T>({
   etiquetaAccesible,
 }: DataTableProps<T>) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="relative w-full overflow-x-auto">
       <table className="w-full border-collapse text-sm" aria-label={etiquetaAccesible}>
         <thead>
           <tr className="border-b border-default-200 bg-default-50">
