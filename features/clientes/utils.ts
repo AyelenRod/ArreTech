@@ -1,6 +1,6 @@
 import type { DatosFormulario, ErroresFormulario } from "@/components/ui/FormOverlay";
 import type { ColumnaCsv } from "@/lib/csv";
-import type { Cliente, KpisClientes } from "./types";
+import type { CambiosCliente, Cliente, KpisClientes, NuevoCliente } from "./types";
 
 export const TAMANO_PAGINA = 10;
 
@@ -29,15 +29,44 @@ export function calcularKpisClientes(clientes: Cliente[]): KpisClientes {
   };
 }
 
-export function validarNuevoCliente({ telefono, correo }: DatosFormulario): ErroresFormulario {
+/** Guía §8: el cliente debe quedar con teléfono o correo, también después de editarlo. */
+export function validarCliente({ telefono, correo }: DatosFormulario): ErroresFormulario {
   if (!telefono && !correo) {
-    const mensaje = "Captura al menos un teléfono o un correo.";
+    const mensaje = "Deja al menos un teléfono o un correo para poder contactar al cliente.";
     return { telefono: mensaje, correo: mensaje };
   }
   if (correo && !PATRON_CORREO.test(correo)) {
     return { correo: "Escribe un correo válido, por ejemplo nombre@dominio.mx." };
   }
   return {};
+}
+
+export function leerCamposCliente(datos: DatosFormulario): NuevoCliente {
+  return { nombre: datos.nombre, telefono: datos.telefono || null, correo: datos.correo || null };
+}
+
+const recortado = (valor: string | null) => valor?.trim() || null;
+
+/** El formulario recorta lo escrito; se compara contra el original recortado para no enviar cambios fantasma. */
+export function calcularCambiosCliente(original: Cliente, editado: NuevoCliente): CambiosCliente {
+  const cambios: CambiosCliente = {};
+  if (editado.nombre !== original.nombre.trim()) cambios.nombre = editado.nombre;
+  if (editado.telefono !== recortado(original.telefono)) cambios.telefono = editado.telefono;
+  if (editado.correo !== recortado(original.correo)) cambios.correo = editado.correo;
+  return cambios;
+}
+
+const CAMPOS_CONTACTO = ["telefono", "correo"] as const;
+export type CampoContacto = (typeof CAMPOS_CONTACTO)[number];
+
+export const etiquetasCampoContacto: Record<CampoContacto, string> = {
+  telefono: "el teléfono",
+  correo: "el correo",
+};
+
+/** El backend ignora `null` en el PATCH y responde 200: detecta los campos que se pidió vaciar y siguen con valor. */
+export function obtenerCamposNoVaciados(cambios: CambiosCliente, actualizado: Cliente): CampoContacto[] {
+  return CAMPOS_CONTACTO.filter((campo) => cambios[campo] === null && actualizado[campo] !== null);
 }
 
 export const columnasCsvClientes: ColumnaCsv<Cliente>[] = [

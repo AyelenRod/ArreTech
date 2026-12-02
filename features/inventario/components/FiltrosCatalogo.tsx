@@ -10,9 +10,9 @@ interface FiltrosCatalogoProps {
   onLimpiar: () => void;
 }
 
-const opcionesNivel = (Object.keys(etiquetasNivel) as NivelStock[]).map((valor) => ({
+const opcionesNivel = (["suficiente", "bajo", "agotado"] as NivelStock[]).map((valor) => ({
   valor,
-  etiqueta: etiquetasNivel[valor].replace("Stock ", ""),
+  etiqueta: etiquetasNivel[valor],
 }));
 
 export function FiltrosCatalogo({ filtros, onChange, onLimpiar }: FiltrosCatalogoProps) {

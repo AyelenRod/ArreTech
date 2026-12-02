@@ -13,26 +13,26 @@ export function KpisCatalogo({ kpis }: { kpis: Kpis }) {
         detalle="Productos en catálogo"
       />
       <StatCard
-        titulo="Stock óptimo"
-        valor={formatearNumero(kpis.optimo)}
+        titulo="Stock suficiente"
+        valor={formatearNumero(kpis.suficiente)}
         icono={<PackageCheck />}
         tono="exito"
-        detalle="Por encima del mínimo"
+        detalle="En el mínimo o por encima"
       />
       <StatCard
         titulo="Stock bajo"
         valor={formatearNumero(kpis.bajo)}
         icono={<TriangleAlert />}
         tono="advertencia"
-        detalle="Entre 50 % y 100 % del mínimo"
+        detalle="Por debajo del mínimo, con existencias"
       />
       <StatCard
-        titulo="Stock crítico"
-        valor={formatearNumero(kpis.critico)}
+        titulo="Agotados"
+        valor={formatearNumero(kpis.agotado)}
         icono={<CircleAlert />}
         tono="peligro"
-        destacado={kpis.critico > 0}
-        detalle={`50 % del mínimo o menos · ${formatearNumero(kpis.agotados)} agotados`}
+        destacado={kpis.agotado > 0}
+        detalle="Sin existencias"
       />
     </StatGrid>
   );

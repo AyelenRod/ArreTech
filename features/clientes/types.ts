@@ -7,6 +7,9 @@ export interface Cliente {
 
 export type NuevoCliente = Omit<Cliente, "uuid">;
 
+/** Cuerpo de `PATCH /clientes/{uuid}`: solo los campos que cambiaron. */
+export type CambiosCliente = Partial<NuevoCliente>;
+
 export interface KpisClientes {
   total: number;
   conTelefono: number;

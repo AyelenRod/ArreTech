@@ -1,4 +1,4 @@
-import type { NuevoProducto, Producto } from "../types";
+import type { CambiosProducto, NuevoProducto, Producto } from "../types";
 
 export interface ProductoApi {
   uuid: string;
@@ -16,4 +16,9 @@ export function aProducto({ stock_actual, stock_minimo, precio, ...producto }: P
 
 export function aSolicitudProducto({ stockActual, stockMinimo, ...producto }: NuevoProducto) {
   return { ...producto, stock_actual: stockActual, stock_minimo: stockMinimo };
+}
+
+/** Cuerpo de `PATCH /productos/{uuid}`: solo las claves presentes en `cambios`. */
+export function aSolicitudCambiosProducto({ stockMinimo, ...cambios }: CambiosProducto) {
+  return { ...cambios, ...(stockMinimo !== undefined && { stock_minimo: stockMinimo }) };
 }
