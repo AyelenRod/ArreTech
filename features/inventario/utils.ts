@@ -1,6 +1,7 @@
 import type { ColumnaCsv } from "@/lib/csv";
 import type { Tono } from "@/components/ui/tonos";
 import type {
+  CambiosProducto,
   CategoriaProducto,
   FiltrosCatalogo,
   FiltrosMovimientos,
@@ -8,6 +9,7 @@ import type {
   KpisMovimientos,
   Movimiento,
   NivelStock,
+  NuevoProducto,
   Producto,
   TabMovimientos,
   TipoMovimiento,
@@ -19,18 +21,18 @@ export const TAMANO_PAGINA = 10;
 const MAXIMO_ENTERO = 2_147_483_647;
 const MAXIMO_PRECIO = 99_999_999.99;
 
-export const CATEGORIAS: CategoriaProducto[] = ["Refacciones", "Equipos", "Consumibles", "Accesorios"];
+const CATEGORIAS: CategoriaProducto[] = ["Refacciones", "Equipos", "Consumibles", "Accesorios"];
 
 export const etiquetasNivel: Record<NivelStock, string> = {
-  optimo: "Stock óptimo",
+  agotado: "Agotado",
   bajo: "Stock bajo",
-  critico: "Stock crítico",
+  suficiente: "Stock suficiente",
 };
 
 export const tonosNivel: Record<NivelStock, Tono> = {
-  optimo: "exito",
+  agotado: "peligro",
   bajo: "advertencia",
-  critico: "peligro",
+  suficiente: "exito",
 };
 
 export const etiquetasTipo: Record<TipoMovimiento, string> = {
@@ -63,11 +65,11 @@ export function formatearUnidades(cantidad: number): string {
 
 /* ---------- Catálogo ---------- */
 
-/** Crítico: ≤ 50 % del mínimo (incluye agotados). Bajo: hasta el mínimo. Óptimo: por encima. */
+/** Guía del backend §0.5: la alerta es `stock_actual < stock_minimo`. Sin existencias es "agotado" aunque el mínimo sea 0. */
 export function obtenerNivelStock(producto: Pick<Producto, "stockActual" | "stockMinimo">): NivelStock {
-  if (producto.stockActual * 2 <= producto.stockMinimo) return "critico";
-  if (producto.stockActual <= producto.stockMinimo) return "bajo";
-  return "optimo";
+  if (producto.stockActual === 0) return "agotado";
+  if (esStockBajo(producto)) return "bajo";
+  return "suficiente";
 }
 
 export const TAB_TODOS = "";
@@ -95,12 +97,40 @@ export function filtrarProductos(productos: Producto[], categoria: string, filtr
 }
 
 export function calcularKpisCatalogo(productos: Producto[]): KpisCatalogo {
-  const kpis: KpisCatalogo = { total: productos.length, optimo: 0, bajo: 0, critico: 0, agotados: 0 };
-  for (const producto of productos) {
-    kpis[obtenerNivelStock(producto)] += 1;
-    if (producto.stockActual === 0) kpis.agotados += 1;
-  }
+  const kpis: KpisCatalogo = { total: productos.length, suficiente: 0, bajo: 0, agotado: 0 };
+  for (const producto of productos) kpis[obtenerNivelStock(producto)] += 1;
   return kpis;
+}
+
+export function opcionesCategoria(actual?: string | null): { valor: string; etiqueta: string }[] {
+  const categorias: string[] = actual && !CATEGORIAS.some((c) => c === actual) ? [...CATEGORIAS, actual] : CATEGORIAS;
+  return categorias.map((categoria) => ({ valor: categoria, etiqueta: categoria }));
+}
+
+const textoONulo = (texto: string | null | undefined) => texto?.trim() || null;
+
+/** Solo los campos que difieren del producto original; `{}` si no hubo cambios. */
+export function calcularCambiosProducto(original: Producto, editado: Omit<NuevoProducto, "stockActual">): CambiosProducto {
+  const cambios: CambiosProducto = {};
+  if (editado.nombre.trim() !== original.nombre.trim()) cambios.nombre = editado.nombre.trim();
+  if (textoONulo(editado.descripcion) !== textoONulo(original.descripcion)) cambios.descripcion = textoONulo(editado.descripcion);
+  if (textoONulo(editado.categoria) !== textoONulo(original.categoria)) cambios.categoria = textoONulo(editado.categoria);
+  if (editado.precio !== original.precio) cambios.precio = editado.precio;
+  if (editado.stockMinimo !== original.stockMinimo) cambios.stockMinimo = editado.stockMinimo;
+  return cambios;
+}
+
+const CAMPOS_VACIABLES = ["descripcion", "categoria"] as const;
+export type CampoVaciable = (typeof CAMPOS_VACIABLES)[number];
+
+export const etiquetasCampoVaciable: Record<CampoVaciable, string> = {
+  descripcion: "la descripción",
+  categoria: "la categoría",
+};
+
+/** Campos enviados como `null` que el backend devolvió con valor: los ignoró en lugar de vaciarlos. */
+export function obtenerCamposNoVaciados(cambios: CambiosProducto, respuesta: Producto): CampoVaciable[] {
+  return CAMPOS_VACIABLES.filter((campo) => campo in cambios && cambios[campo] === null && respuesta[campo] !== null);
 }
 
 const PATRON_PRECIO = /^\d+(?:\.\d{1,2})?$/;

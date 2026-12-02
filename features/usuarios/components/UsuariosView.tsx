@@ -94,6 +94,7 @@ export function UsuariosView({ usuariosIniciales, roles, uuidSesion }: UsuariosV
     setUsuarios((actuales) =>
       ordenarUsuarios(actuales.map((actual) => (actual.uuid === usuario.uuid ? usuario : actual))),
     );
+    setEnEdicion((actual) => (actual?.uuid === usuario.uuid ? usuario : actual));
   };
 
   const confirmarBaja = async () => {

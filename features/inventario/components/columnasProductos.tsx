@@ -1,3 +1,5 @@
+import { Button } from "@heroui/react";
+import { Pencil } from "lucide-react";
 import type { ColumnaTabla } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { clasesTonoPunto } from "@/components/ui/tonos";
@@ -6,7 +8,7 @@ import { formatearMoneda } from "@/lib/format";
 import type { Producto } from "../types";
 import { etiquetasNivel, formatearUnidades, obtenerNivelStock, tonosNivel } from "../utils";
 
-export const columnasProductos: ColumnaTabla<Producto>[] = [
+const columnasBase: ColumnaTabla<Producto>[] = [
   {
     clave: "producto",
     encabezado: "Producto",
@@ -55,12 +57,34 @@ export const columnasProductos: ColumnaTabla<Producto>[] = [
       return (
         <div className="flex flex-col items-start gap-1">
           <span className="font-semibold tabular-nums text-default-900">{formatearMoneda(producto.precio)}</span>
-          <StatusBadge
-            etiqueta={producto.stockActual === 0 ? "Agotado" : etiquetasNivel[nivel]}
-            tono={tonosNivel[nivel]}
-          />
+          <StatusBadge etiqueta={etiquetasNivel[nivel]} tono={tonosNivel[nivel]} />
         </div>
       );
     },
   },
 ];
+
+/** Sin `onEditar` (roles sin `productos.gestionar`) no se agrega la columna de acciones. */
+export function crearColumnasProductos(onEditar?: (producto: Producto) => void): ColumnaTabla<Producto>[] {
+  if (!onEditar) return columnasBase;
+  return [
+    ...columnasBase,
+    {
+      clave: "acciones",
+      encabezado: "Editar",
+      alineacion: "derecha",
+      celda: (producto) => (
+        <Button
+          isIconOnly
+          size="sm"
+          variant="light"
+          aria-label={`Editar ${producto.nombre}`}
+          onPress={() => onEditar(producto)}
+          className="text-default-500 hover:text-primary"
+        >
+          <Pencil className="size-4" aria-hidden />
+        </Button>
+      ),
+    },
+  ];
+}

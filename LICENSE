@@ -1,0 +1,28 @@
+Copyright (c) 2026 ArreTech contributors. All rights reserved.
+
+This software and its associated documentation files (the "Software") are
+proprietary and confidential. No part of the Software may be used, copied,
+modified, merged, published, distributed, sublicensed or sold without the prior
+written permission of the copyright holders.
+
+Having access to this repository does not grant any license or right to the
+Software.
+
+THIRD-PARTY CONTENT
+
+The Software includes third-party content that is not covered by the copyright
+above and remains subject to its own license terms:
+
+- The photograph shown on the login screen
+  (features/auth/assets/tecnico-reparacion.jpg), by Clint Bustrillos, obtained
+  from Unsplash and used under the Unsplash License
+  (https://unsplash.com/license).
+- The open source dependencies listed in package.json, each under its own
+  license.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
