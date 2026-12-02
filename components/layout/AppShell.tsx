@@ -8,18 +8,17 @@ import { Sidebar } from "./Sidebar";
 
 interface AppShellProps {
   sesion: SesionUsuario;
-  estadoSistema: React.ReactNode;
   children: React.ReactNode;
 }
 
-export function AppShell({ sesion, estadoSistema, children }: AppShellProps) {
+export function AppShell({ sesion, children }: AppShellProps) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const cerrarMenu = () => setMenuAbierto(false);
 
   return (
     <div className="flex min-h-dvh w-full bg-default-50">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-default-200 lg:block">
-        <Sidebar rol={sesion.rol} estadoSistema={estadoSistema} />
+        <Sidebar rol={sesion.rol} />
       </aside>
 
       <Drawer
@@ -31,7 +30,7 @@ export function AppShell({ sesion, estadoSistema, children }: AppShellProps) {
         classNames={{ base: "max-w-64 rounded-none" }}
       >
         <DrawerContent>
-          <Sidebar rol={sesion.rol} estadoSistema={estadoSistema} onNavegar={cerrarMenu} />
+          <Sidebar rol={sesion.rol} onNavegar={cerrarMenu} />
         </DrawerContent>
       </Drawer>
 

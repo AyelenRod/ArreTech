@@ -10,11 +10,10 @@ import { cn } from "@/lib/cn";
 
 interface SidebarProps {
   rol: RolSistema;
-  estadoSistema: React.ReactNode;
   onNavegar?: () => void;
 }
 
-export function Sidebar({ rol, estadoSistema, onNavegar }: SidebarProps) {
+export function Sidebar({ rol, onNavegar }: SidebarProps) {
   return (
     <div className="flex h-full flex-col bg-white">
       <Link
@@ -38,8 +37,6 @@ export function Sidebar({ rol, estadoSistema, onNavegar }: SidebarProps) {
           <ListaNavegacionActiva rol={rol} onNavegar={onNavegar} />
         </Suspense>
       </nav>
-
-      {estadoSistema}
     </div>
   );
 }
