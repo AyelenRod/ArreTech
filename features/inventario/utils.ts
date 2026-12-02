@@ -265,7 +265,7 @@ export function obtenerStockBajoConSalidas(productos: Producto[], movimientos: M
 /** CHECK `chk_movimientos_cantidad_positiva` y `chk_productos_stock_actual_no_negativo`. */
 export function validarCantidad(
   valor: string,
-  tipo: TipoMovimiento,
+  tipo: TipoMovimiento | null,
   producto: Pick<Producto, "nombre" | "stockActual"> | undefined,
 ): string | undefined {
   const texto = valor.trim();
