@@ -19,6 +19,13 @@ interface NuevoMovimientoDrawerProps {
 }
 
 export function NuevoMovimientoDrawer({ abierto, onCerrar, onCreado, productos, sesion }: NuevoMovimientoDrawerProps) {
+  const [tipo, setTipo] = useState<TipoMovimiento | null>(null);
+
+  const cerrar = () => {
+    setTipo(null);
+    onCerrar();
+  };
+
   const enviar = async (datos: DatosFormulario) => {
     const nuevo: NuevoMovimiento = {
       productoUuid: datos.productoUuid,
@@ -34,22 +41,27 @@ export function NuevoMovimientoDrawer({ abierto, onCerrar, onCreado, productos, 
   return (
     <FormOverlay
       abierto={abierto}
-      onCerrar={onCerrar}
+      onCerrar={cerrar}
       variante="drawer"
       titulo="Nuevo movimiento"
       descripcion={`Se registrará a nombre de ${sesion.nombre} ${sesion.apellido}. Las salidas no pueden dejar el stock en negativo.`}
-      textoEnviar="Registrar movimiento"
+      textoEnviar={tipo ? `Registrar ${etiquetasTipo[tipo].toLowerCase()}` : "Registrar movimiento"}
       onEnviar={enviar}
     >
-      <CamposMovimiento productos={productos} />
+      <CamposMovimiento productos={productos} tipo={tipo} onCambiarTipo={setTipo} />
     </FormOverlay>
   );
 }
 
+interface CamposMovimientoProps {
+  productos: Producto[];
+  tipo: TipoMovimiento | null;
+  onCambiarTipo: (tipo: TipoMovimiento) => void;
+}
+
 /** Vive dentro del drawer: su estado se reinicia cada vez que se cierra. */
-function CamposMovimiento({ productos }: { productos: Producto[] }) {
+function CamposMovimiento({ productos, tipo, onCambiarTipo }: CamposMovimientoProps) {
   const [productoUuid, setProductoUuid] = useState("");
-  const [tipo, setTipo] = useState<TipoMovimiento>("entrada");
   const [cantidad, setCantidad] = useState("");
 
   const producto = productos.find((p) => p.uuid === productoUuid);
@@ -91,8 +103,9 @@ function CamposMovimiento({ productos }: { productos: Producto[] }) {
         label="Tipo de movimiento"
         orientation="horizontal"
         value={tipo}
-        onValueChange={(valor) => setTipo(valor as TipoMovimiento)}
+        onValueChange={(valor) => onCambiarTipo(valor as TipoMovimiento)}
         isRequired
+        errorMessage={mensajeError("Elige si es una entrada o una salida.")}
         classNames={{ label: "text-sm text-foreground" }}
       >
         {(Object.keys(etiquetasTipo) as TipoMovimiento[]).map((valor) => (
@@ -116,7 +129,7 @@ function CamposMovimiento({ productos }: { productos: Producto[] }) {
         validate={(valor) => validarCantidad(valor, tipo, producto)}
         isInvalid={cantidadCapturada ? Boolean(errorCantidad) : undefined}
         description={
-          producto && cantidadValida
+          producto && tipo && cantidadValida
             ? `El stock quedará en ${formatearUnidades(stockTrasMovimiento(producto.stockActual, tipo, Number(cantidad)))}.`
             : undefined
         }

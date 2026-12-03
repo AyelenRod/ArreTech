@@ -81,6 +81,7 @@ function FormularioVenta({
   const [clienteUuid, setClienteUuid] = useState(CLAVE_MOSTRADOR);
   const [carrito, setCarrito] = useState<LineaCarrito[]>([]);
   const [busqueda, setBusqueda] = useState("");
+  const [productoElegido, setProductoElegido] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
   const enviandoRef = useRef(false);
@@ -107,6 +108,7 @@ function FormularioVenta({
   const agregar = (productoUuid: string) => {
     const producto = productos?.find((p) => p.uuid === productoUuid);
     if (producto && !estaAgotado(producto)) setCarrito((actual) => agregarAlCarrito(actual, producto));
+    setProductoElegido(productoUuid);
     setBusqueda("");
   };
 
@@ -192,7 +194,8 @@ function FormularioVenta({
           variant="bordered"
           defaultItems={productos ?? []}
           disabledKeys={agotados}
-          selectedKey={null}
+          selectedKey={productoElegido}
+          onOpenChange={(abierta) => abierta && setProductoElegido(null)}
           inputValue={busqueda}
           onInputChange={setBusqueda}
           onSelectionChange={(clave) => clave && agregar(String(clave))}
