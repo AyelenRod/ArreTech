@@ -26,7 +26,7 @@ export const columnasTicketsActivos: ColumnaTabla<Ticket>[] = [
     celda: (ticket) => (
       <div className="flex flex-col gap-0.5">
         <span className="font-semibold text-default-900">{ticket.clienteNombre}</span>
-        <span className="text-xs text-default-500">{ticket.usuarioNombre}</span>
+        <span className="text-xs text-default-500">{ticket.tecnicoNombre ?? ticket.usuarioAperturaNombre}</span>
       </div>
     ),
   },

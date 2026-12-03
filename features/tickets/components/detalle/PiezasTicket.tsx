@@ -19,6 +19,7 @@ import { Tarjeta } from "./Tarjeta";
 interface PiezasTicketProps {
   ticket: Ticket;
   productos: ResultadoConsulta<Producto[]> | null;
+  onActualizar: (ticket: Ticket) => void;
 }
 
 const columnasBase: ColumnaTabla<PiezaTicket>[] = [
@@ -79,10 +80,15 @@ function FilaImporte({ etiqueta, valor, total = false }: { etiqueta: string; val
   );
 }
 
-export function PiezasTicket({ ticket, productos }: PiezasTicketProps) {
+export function PiezasTicket({ ticket, productos, onActualizar }: PiezasTicketProps) {
   const [agregando, setAgregando] = useState(false);
   const [piezaPorQuitar, setPiezaPorQuitar] = useState<PiezaTicket | null>(null);
   const columnas = productos ? [...columnasBase, crearColumnaQuitar(setPiezaPorQuitar)] : columnasBase;
+
+  const quitar = async () => {
+    if (!piezaPorQuitar) return;
+    onActualizar(await ejecutarAccion(quitarPieza(ticket.uuid, piezaPorQuitar.uuid)));
+  };
 
   return (
     <Tarjeta titulo="Piezas y costos" icono={<Package />}>
@@ -117,6 +123,7 @@ export function PiezasTicket({ ticket, productos }: PiezasTicketProps) {
             abierto={agregando}
             productos={productos}
             onCerrar={() => setAgregando(false)}
+            onActualizar={onActualizar}
           />
           <ConfirmModal
             abierto={piezaPorQuitar !== null}
@@ -124,9 +131,7 @@ export function PiezasTicket({ ticket, productos }: PiezasTicketProps) {
             descripcion={`${piezaPorQuitar?.productoNombre ?? "La pieza"} regresará al inventario y se recalculará el total.`}
             textoConfirmar="Quitar pieza"
             tono="peligro"
-            onConfirmar={() =>
-              piezaPorQuitar ? ejecutarAccion(quitarPieza(ticket.uuid, piezaPorQuitar.uuid)) : undefined
-            }
+            onConfirmar={quitar}
             onCerrar={() => setPiezaPorQuitar(null)}
           />
         </>

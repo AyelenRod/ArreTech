@@ -6,7 +6,7 @@ import { clasesTonoPunto } from "@/components/ui/tonos";
 import { cn } from "@/lib/cn";
 import { formatearFechaHora, formatearMoneda } from "@/lib/format";
 import type { Ticket } from "../types";
-import { esEntregaVencida, estadosTicket, obtenerReferencia, rutaTicket } from "../utils";
+import { esEntregaVencida, estadosTicket, obtenerNombreTecnico, obtenerReferencia, rutaTicket } from "../utils";
 
 export function crearColumnasTickets(fechaCorte: string): ColumnaTabla<Ticket>[] {
   return [
@@ -52,12 +52,12 @@ export function crearColumnasTickets(fechaCorte: string): ColumnaTabla<Ticket>[]
     },
     {
       clave: "estado",
-      encabezado: "Estado / responsable",
+      encabezado: "Estado / técnico",
       sinSalto: true,
       celda: (ticket) => (
         <div className="flex flex-col items-start gap-1.5">
           <StatusBadge {...estadosTicket[ticket.estado]} />
-          <span className="text-xs text-default-500">{ticket.usuarioNombre}</span>
+          <span className="text-xs text-default-500">{obtenerNombreTecnico(ticket)}</span>
         </div>
       ),
     },

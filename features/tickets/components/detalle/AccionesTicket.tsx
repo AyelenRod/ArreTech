@@ -6,8 +6,8 @@ import { ActionButton } from "@/components/ui/ActionButton";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import type { ResultadoConsulta } from "@/lib/api/resultados";
 import { actualizarTicket } from "../../services/tickets.actions";
-import type { EstadoTicket, Tecnico, Ticket } from "../../types";
-import { accionesEstado, estadosTicket, transicionesEstado } from "../../utils";
+import type { EstadoTicket, PermisosTicket, Tecnico, Ticket } from "../../types";
+import { accionesEstado, estadosTicket, obtenerTransiciones, puedeTransicionar } from "../../utils";
 import { AsignarTecnicoModal } from "./AsignarTecnicoModal";
 import { CancelarTicketModal } from "./CancelarTicketModal";
 import { EditarTicketDrawer } from "./EditarTicketDrawer";
@@ -15,22 +15,28 @@ import { ejecutarAccion } from "./ejecutarAccion";
 
 interface AccionesTicketProps {
   ticket: Ticket;
-  tecnicos: ResultadoConsulta<Tecnico[]>;
-  puedeGestionarPiezas: boolean;
+  permisos: PermisosTicket;
+  tecnicos: ResultadoConsulta<Tecnico[]> | null;
+  onActualizar: (ticket: Ticket) => void;
 }
 
 type Ventana = "editar" | "asignar" | "cancelar" | null;
 
-export function AccionesTicket({ ticket, tecnicos, puedeGestionarPiezas }: AccionesTicketProps) {
+export function AccionesTicket({ ticket, permisos, tecnicos, onActualizar }: AccionesTicketProps) {
   const [ventana, setVentana] = useState<Ventana>(null);
   const [estadoDestino, setEstadoDestino] = useState<EstadoTicket | null>(null);
   const cerrar = () => setVentana(null);
-  const cancelacionBloqueada = ticket.piezas.length > 0 && !puedeGestionarPiezas;
+  const puedeCancelar = permisos.recepcion && puedeTransicionar(ticket.estado, "cancelado");
+
+  const cambiarEstado = async () => {
+    if (!estadoDestino) return;
+    onActualizar(await ejecutarAccion(actualizarTicket(ticket.uuid, { estado: estadoDestino })));
+  };
 
   return (
     <section aria-label="Acciones del ticket" className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        {transicionesEstado[ticket.estado].map((estado, indice) => (
+        {obtenerTransiciones(ticket.estado, permisos.recepcion).map((estado, indice) => (
           <ActionButton
             key={estado}
             variante={indice === 0 ? "primario" : "secundario"}
@@ -42,24 +48,22 @@ export function AccionesTicket({ ticket, tecnicos, puedeGestionarPiezas }: Accio
         <ActionButton variante="secundario" icono={<PenLine />} onPress={() => setVentana("editar")}>
           Actualizar datos
         </ActionButton>
-        <ActionButton variante="secundario" icono={<UserCog />} onPress={() => setVentana("asignar")}>
-          Asignar técnico
-        </ActionButton>
-        <ActionButton
-          variante="fantasma"
-          icono={<Ban />}
-          onPress={() => setVentana("cancelar")}
-          isDisabled={cancelacionBloqueada}
-          className="text-danger"
-        >
-          Cancelar ticket
-        </ActionButton>
+        {permisos.recepcion && (
+          <ActionButton variante="secundario" icono={<UserCog />} onPress={() => setVentana("asignar")}>
+            Asignar técnico
+          </ActionButton>
+        )}
+        {puedeCancelar && (
+          <ActionButton
+            variante="fantasma"
+            icono={<Ban />}
+            onPress={() => setVentana("cancelar")}
+            className="text-danger"
+          >
+            Cancelar ticket
+          </ActionButton>
+        )}
       </div>
-      {cancelacionBloqueada && (
-        <p className="text-xs text-default-500">
-          Este ticket tiene piezas. Pide a un Administrador o Técnico que lo cancele para devolverlas al inventario.
-        </p>
-      )}
 
       <ConfirmModal
         abierto={estadoDestino !== null}
@@ -72,19 +76,33 @@ export function AccionesTicket({ ticket, tecnicos, puedeGestionarPiezas }: Accio
               }.`
         }
         textoConfirmar="Confirmar"
-        onConfirmar={() =>
-          estadoDestino ? ejecutarAccion(actualizarTicket(ticket.uuid, { estado: estadoDestino })) : undefined
-        }
+        onConfirmar={cambiarEstado}
         onCerrar={() => setEstadoDestino(null)}
       />
-      <EditarTicketDrawer ticket={ticket} abierto={ventana === "editar"} onCerrar={cerrar} />
-      <AsignarTecnicoModal ticket={ticket} abierto={ventana === "asignar"} tecnicos={tecnicos} onCerrar={cerrar} />
-      <CancelarTicketModal
+      <EditarTicketDrawer
         ticket={ticket}
-        abierto={ventana === "cancelar"}
-        puedeGestionarPiezas={puedeGestionarPiezas}
+        abierto={ventana === "editar"}
+        puedeEditarDescripcion={permisos.editarDescripcion}
         onCerrar={cerrar}
+        onActualizar={onActualizar}
       />
+      {permisos.recepcion && (
+        <AsignarTecnicoModal
+          ticket={ticket}
+          abierto={ventana === "asignar"}
+          tecnicos={tecnicos}
+          onCerrar={cerrar}
+          onActualizar={onActualizar}
+        />
+      )}
+      {puedeCancelar && (
+        <CancelarTicketModal
+          ticket={ticket}
+          abierto={ventana === "cancelar"}
+          onCerrar={cerrar}
+          onActualizar={onActualizar}
+        />
+      )}
     </section>
   );
 }
