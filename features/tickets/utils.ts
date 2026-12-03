@@ -25,12 +25,12 @@ export const estadosTicket: Record<EstadoTicket, { etiqueta: string; tono: Tono 
   cancelado: { etiqueta: "Cancelado", tono: "peligro" },
 };
 
-export const transicionesEstado: Record<EstadoTicket, EstadoTicket[]> = {
-  recibido: ["en_diagnostico"],
-  en_diagnostico: ["en_reparacion", "esperando_pieza", "terminado"],
-  en_reparacion: ["terminado", "esperando_pieza"],
-  esperando_pieza: ["en_reparacion"],
-  terminado: ["entregado", "en_reparacion"],
+export const transicionesEstado: Record<EstadoTicket, readonly EstadoTicket[]> = {
+  recibido: ["en_diagnostico", "cancelado"],
+  en_diagnostico: ["en_reparacion", "esperando_pieza", "cancelado"],
+  en_reparacion: ["terminado", "esperando_pieza", "cancelado"],
+  esperando_pieza: ["en_reparacion", "cancelado"],
+  terminado: ["entregado", "cancelado"],
   entregado: [],
   cancelado: [],
 };
@@ -42,6 +42,22 @@ export const accionesEstado: Partial<Record<EstadoTicket, string>> = {
   terminado: "Marcar como terminado",
   entregado: "Marcar como entregado",
 };
+
+export function puedeTransicionar(origen: EstadoTicket, destino: EstadoTicket): boolean {
+  return transicionesEstado[origen].includes(destino);
+}
+
+export function obtenerTransiciones(estado: EstadoTicket, puedeGestionarRecepcion: boolean): EstadoTicket[] {
+  return transicionesEstado[estado].filter(
+    (destino) => destino !== "cancelado" && (destino !== "entregado" || puedeGestionarRecepcion),
+  );
+}
+
+export const SIN_TECNICO = "Sin técnico asignado";
+
+export function obtenerNombreTecnico({ tecnicoNombre }: Pick<Ticket, "tecnicoNombre">): string {
+  return tecnicoNombre ?? SIN_TECNICO;
+}
 
 const PATRON_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PATRON_IMPORTE = /^\d+(?:\.\d{1,2})?$/;
@@ -89,11 +105,11 @@ export function obtenerCambios(ticket: Ticket, datos: DatosFormulario): Actualiz
   const cambios: ActualizacionTicket = {};
   const costoManoObra = leerImporte(datos.costoManoObra || "0");
 
-  if (datos.descripcionProblema !== ticket.descripcionProblema) {
+  if (datos.descripcionProblema !== ticket.descripcionProblema.trim()) {
     cambios.descripcionProblema = datos.descripcionProblema;
   }
   if (costoManoObra !== ticket.costoManoObra) cambios.costoManoObra = costoManoObra;
-  if (datos.evidencias !== (ticket.evidencias ?? "")) cambios.evidencias = datos.evidencias;
+  if (datos.evidencias !== (ticket.evidencias ?? "").trim()) cambios.evidencias = datos.evidencias;
   if (datos.fechaEntrega !== aValorFechaLocal(ticket.fechaEntrega)) {
     cambios.fechaEntrega = datos.fechaEntrega ? new Date(datos.fechaEntrega).toISOString() : null;
   }
@@ -161,9 +177,9 @@ export function filtrarTickets(
 
   return filtrarPorTab(tickets, tab).filter(
     (ticket) =>
-      (!filtros.responsable || ticket.usuarioUuid === filtros.responsable) &&
+      (!filtros.responsable || ticket.tecnicoUuid === filtros.responsable) &&
       (!filtros.tipoEquipo || ticket.tipoEquipo === filtros.tipoEquipo) &&
-      (!filtros.soloMios || ticket.usuarioUuid === usuarioActual) &&
+      (!filtros.soloMios || ticket.tecnicoUuid === usuarioActual) &&
       normalizar(
         `${obtenerReferencia(ticket)} ${ticket.clienteNombre} ${ticket.equipoModelo} ${ticket.numeroSerie ?? ""}`,
       ).includes(busqueda),
@@ -177,7 +193,11 @@ function crearOpciones(pares: [string, string][]): OpcionSelect[] {
 }
 
 export function obtenerOpcionesResponsable(tickets: Ticket[]): OpcionSelect[] {
-  return crearOpciones(tickets.map((ticket) => [ticket.usuarioUuid, ticket.usuarioNombre]));
+  return crearOpciones(
+    tickets.flatMap(({ tecnicoUuid, tecnicoNombre }) =>
+      tecnicoUuid ? [[tecnicoUuid, tecnicoNombre ?? SIN_TECNICO] satisfies [string, string]] : [],
+    ),
+  );
 }
 
 export function obtenerOpcionesTipoEquipo(tickets: Ticket[]): OpcionSelect[] {
@@ -218,7 +238,8 @@ export const columnasCsvTickets: ColumnaCsv<Ticket>[] = [
   { encabezado: "Equipo", valor: (ticket) => ticket.equipoModelo },
   { encabezado: "Número de serie", valor: (ticket) => ticket.numeroSerie },
   { encabezado: "Falla reportada", valor: (ticket) => ticket.descripcionProblema },
-  { encabezado: "Responsable", valor: (ticket) => ticket.usuarioNombre },
+  { encabezado: "Abrió", valor: (ticket) => ticket.usuarioAperturaNombre },
+  { encabezado: "Técnico", valor: (ticket) => ticket.tecnicoNombre },
   { encabezado: "Estado", valor: (ticket) => estadosTicket[ticket.estado].etiqueta },
   {
     encabezado: "Fecha de entrega",

@@ -17,8 +17,10 @@ export interface TicketApi {
   equipo_modelo: string;
   numero_serie: string | null;
   especificaciones: string | null;
-  usuario_uuid: string;
-  usuario_nombre: string;
+  usuario_apertura_uuid: string;
+  usuario_apertura_nombre: string;
+  tecnico_uuid: string | null;
+  tecnico_nombre: string | null;
   descripcion_problema: string;
   estado: EstadoTicket;
   fecha_entrega: string | null;
@@ -48,8 +50,10 @@ export function aTicket(ticket: TicketApi): Ticket {
     equipoModelo: ticket.equipo_modelo,
     numeroSerie: ticket.numero_serie,
     especificaciones: ticket.especificaciones,
-    usuarioUuid: ticket.usuario_uuid,
-    usuarioNombre: ticket.usuario_nombre,
+    usuarioAperturaUuid: ticket.usuario_apertura_uuid,
+    usuarioAperturaNombre: ticket.usuario_apertura_nombre,
+    tecnicoUuid: ticket.tecnico_uuid ?? null,
+    tecnicoNombre: ticket.tecnico_nombre ?? null,
     descripcionProblema: ticket.descripcion_problema,
     estado: ticket.estado,
     fechaEntrega: ticket.fecha_entrega,
@@ -63,7 +67,7 @@ export function aTicket(ticket: TicketApi): Ticket {
 export function aSolicitudActualizacion(cambios: ActualizacionTicket) {
   return {
     estado: cambios.estado,
-    usuario_uuid: cambios.usuarioUuid,
+    tecnico_uuid: cambios.tecnicoUuid,
     descripcion_problema: cambios.descripcionProblema,
     fecha_entrega: cambios.fechaEntrega,
     costo_mano_obra: cambios.costoManoObra,

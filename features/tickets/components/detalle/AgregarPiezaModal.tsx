@@ -7,6 +7,7 @@ import type { Producto } from "@/features/inventario/types";
 import type { ResultadoConsulta } from "@/lib/api/resultados";
 import { formatearMoneda } from "@/lib/format";
 import { agregarPieza } from "../../services/tickets.actions";
+import type { Ticket } from "../../types";
 import { validarCantidadPieza } from "../../utils";
 import { ejecutarAccion } from "./ejecutarAccion";
 
@@ -15,11 +16,12 @@ interface AgregarPiezaModalProps {
   abierto: boolean;
   productos: ResultadoConsulta<Producto[]>;
   onCerrar: () => void;
+  onActualizar: (ticket: Ticket) => void;
 }
 
-export function AgregarPiezaModal({ ticketUuid, abierto, productos, onCerrar }: AgregarPiezaModalProps) {
+export function AgregarPiezaModal({ ticketUuid, abierto, productos, onCerrar, onActualizar }: AgregarPiezaModalProps) {
   const enviar = async ({ productoUuid, cantidad }: DatosFormulario) => {
-    await ejecutarAccion(agregarPieza(ticketUuid, productoUuid, Number(cantidad)));
+    onActualizar(await ejecutarAccion(agregarPieza(ticketUuid, productoUuid, Number(cantidad))));
   };
 
   return (

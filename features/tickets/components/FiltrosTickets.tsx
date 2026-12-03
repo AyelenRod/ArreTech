@@ -29,7 +29,7 @@ export function FiltrosTickets({
       onLimpiar={onLimpiar}
     >
       <FilterSelect
-        etiqueta="Responsable"
+        etiqueta="Técnico"
         opciones={responsables}
         valor={filtros.responsable}
         onChange={(responsable) => onChange({ responsable })}
